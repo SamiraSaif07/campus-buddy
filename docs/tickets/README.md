@@ -12,7 +12,7 @@ Thirteen tickets, numbered in build order. Each one assumes the ones before it e
 
 4. **04 Sign-in gateway:** sign in as the demo account.
 5. **05 Deck query:** the sorted, gender-filtered deck, with the cap and exhausted signals.
-6. **06 Swipe card screen:** see the card fronts.
+6. **06 Swipe card screen:** see the top of each card, with Pass and Connect.
 7. **07 Swipe recording:** swipe, count toward the cap, no duplicates.
 8. **08 Match revealed modal:** a mutual like opens Screen 4.
 
@@ -21,12 +21,12 @@ After ticket 08, the demo works end to end with seeded data: sign in, swipe, mat
 ## Then
 
 9. **09 History Buddies screen:** every match in one place.
-10. **10 Card flip and card back:** photos and prompts on the back.
+10. **10 Scrollable card details:** the zig-zag of photos and prompts, interests and free blocks.
 11. **11 Profile form and save:** new students create a profile; everyone can edit.
-12. **12 Photo URL check:** server-side link check and the 3-strike lockout.
+12. **12 Photo wall and upload check:** gallery picker, shrinking in the browser, and the server-side size and format check.
 
 ## Last (would be sad to cut, but could)
 
 13. **13 Birthday tag trigger.**
 
-If time runs short, cut in this order: ticket 13, then the flip animation in ticket 10 (keep an instant swap).
+If time runs short, cut in this order: ticket 13, then the free-blocks grid in ticket 10 (the overlap pill already shows the count).

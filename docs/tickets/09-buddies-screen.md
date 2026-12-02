@@ -5,7 +5,7 @@ The match modal shows only once; without one place to find every buddy again, a 
 
 **Done when**
 * The Buddies tab opens Screen 5, which lists every mutual match (two opposite `like` swipes), newest first.
-* Each row shows main photo, full name and major on the left, and WhatsApp, Instagram and Discord buttons on the right (Instagram and Discord only if present); WhatsApp opens `https://wa.me/<whatsapp_number>`.
+* Each row shows main photo, full name and major on the left, and WhatsApp, Instagram, Discord and X buttons on the right (the last three only if present); WhatsApp opens `https://wa.me/<whatsapp_number>`.
 * Tapping a row opens the Screen 4 modal for that buddy, headed with their first name, with "Back to Buddies".
 * The Buddies tab works from the Daily Cap Reached and Deck Exhausted states, and the Deck tab returns to Screen 3.
 * The list survives a page reload and a new sign-in.

@@ -14,10 +14,10 @@ Five screens, mobile-first. Every field named below exists in `data-model.md`. E
 | :--- | :--- | :--- |
 | Page background | Warm Cream `#F7F3EE` | Every screen's background |
 | Surfaces | White `#FFFFFF` | Cards, inputs, list rows, modal sheet |
-| Primary accent | Warm Coral `#F26B3A` | Like, Save Profile, Open WhatsApp, active states, Match Revealed backdrop |
-| Secondary accent | Sage Mint `#BCE0D3` (pills) and `#4BA38A` (icons) | Overlap Score badge, landmark tag, verified tick, "Study" pill |
+| Primary accent | Warm Coral `#F26B3A` | Connect, Save, Open WhatsApp, active states, Match Revealed backdrop |
+| Secondary accent | Sage Mint `#BCE0D3` (pills) and `#4BA38A` (icons) | Overlap Score pill, Favourite ASU spot pill, picked interest pills, free cells in the grids, verified tick, "Study" pill |
 | Text | Charcoal `#1E1E1E` | All body text and headings |
-| Placeholder | Warm neutral `#EFE9E0` | Empty extra-photo slots on the card back, loading placeholders |
+| Placeholder | Warm neutral `#EFE9E0` | Empty photo or prompt places in the card's zig-zag, loading placeholders |
 
 **Contrast rules** (checked against WCAG AA)
 * Charcoal on cream (15:1), white (17:1) or sage pills (11.7:1): fine for all text.
@@ -28,9 +28,8 @@ Five screens, mobile-first. Every field named below exists in `data-model.md`. E
 Friendly, cozy and campus-oriented. Empty states and headers leave room for small hand-drawn doodles (to be drawn later; not required to ship). Colour inspiration came from Tantan; only the palette mood is borrowed, never its logo, mascot or screens.
 
 **Motion**
-* The card flip (R14) is a 3D turn of about 0.4s.
-* Students with reduced motion enabled get an instant swap instead.
-* Every gesture also has a visible button.
+* A swiped card slides off in about 0.3s; with reduced motion enabled the next card simply replaces it.
+* Every gesture also has a visible button (swipe left = Pass, swipe right = Connect).
 
 ## Navigation
 
@@ -41,7 +40,7 @@ Friendly, cozy and campus-oriented. Empty states and headers leave room for smal
 * Sign-up with an email that already has an account → error with a link to the log-in view.
 * Saved session the server accepts → Screen 3; a session it rejects → Screen 1.
 * Screen 2, Save Profile succeeds → Screen 3.
-* Screen 3, flip button → card back and back again.
+* Screen 3, scrolling the card shows the zig-zag, interests and free blocks; the Pass and Connect buttons stay visible.
 * Screen 3, a right-swipe that completes a mutual match → Screen 4 modal over Screen 3; "Continue matching" closes it and shows the next card.
 * Screen 5, tap a buddy → Screen 4 modal over Screen 5; "Back to Buddies" closes it.
 * The Me, Deck and Buddies tabs work in every Screen 3 state, including Daily Cap Reached and Deck Exhausted.
@@ -83,52 +82,42 @@ No Student row is created on this screen. After sign-up, the email and the passw
 * Code: six digits typed, Verify enabled; on success the Verified view shows, then Screen 2.
 * Log in: the demo account `202400000@students.asu.edu.jo` with its password goes straight to Screen 3.
 
-## Screen 2 — The 'Me' Profile Suite & Schedule Panel
+## Screen 2 — The 'Me' Profile
 
-**Serves:** R3, R4, R5, R6, R15, N5, N6, N8
+**Serves:** R3, R5, R6, R15, N5, N6, N8
 
-**Layout, top to bottom** (one scrolling form on white cards; required fields marked *)
-1. **Photos**
-   * Main photo URL* (`main_photo_url`) with a square preview once it passes.
-   * Extra photos (`mood_photo_urls`): three URL slots labelled "Back of your card". Slot 1 is required*, slots 2 and 3 optional. Each shows a small preview once it passes.
-   * Photo error banner and the 3-strike countdown slot (R4) under the photo fields.
-2. **About you**
-   * First name* (`first_name`), Last name* (`last_name`) with "Only shown after a mutual match".
-   * Major* (`major`): free text with offline suggestions.
-   * Academic year* (`academic_year`).
-   * Gender* (`gender`): Male / Female, with "Used only to match you with the right people. Never shown on your card."
-   * Who you'd like to meet* (`gender_preference`): a two-option toggle. A female student sees **Only Girls** (selected by default) / **Both**; a male student sees **Only Boys** (default) / **Both**. It appears once Gender is chosen.
-   * Buddy preference* (`buddy_preference`): Study / Hangout / Both.
-3. **Prompts** (`prompts`): three slots. Each has a prompt picker (the 20 from `prompts.md`, already-used prompts greyed out) and an answer box with a live "0/150" counter. Slot 1 is required*.
-4. **Optional**
-   * MBTI (`mbti`): picker of the 16 types, blank by default.
-   * Birthday (`birthday`): month and day only.
-   * Interest tags (`interest_tags`): type and press Enter, up to 5 chips.
-   * Preferred ASU landmark (`preferred_landmark`).
-5. **Contact (revealed only after a mutual match)**
-   * WhatsApp number* (`whatsapp_number`): "International format, e.g. 9627XXXXXXXX".
-   * Instagram (`instagram_handle`) and Discord (`discord_handle`).
-6. **Free blocks** (`schedule_blocks`): 5×5 grid, Sun–Thu × the five blocks. Free cells fill sage; the counter reads "6 free blocks selected".
-7. **Save Profile**: coral button fixed to the bottom.
+**Header:** the logo, the title ("Set up your profile" the first time, "My profile" after), and a coral **Save** button top-right (charcoal label). Under it, **Edit | Preview** tabs; the active tab has a charcoal bold label and a coral underline.
+
+**Edit tab, top to bottom** (rounded white cards on cream; required items marked *)
+1. **Progress card:** "8 of 11 required things done" with a coral bar and the percentage; "All set! Your card is ready." at 11 of 11.
+2. **Your photos:** a photo wall of four slightly tilted frames, like photos hung on a wall. "Main photo" (coral badge, large rectangle, required) and "Photo 2" (sage badge, small rectangle, required); a circle and a rectangle that are optional, dashed, with a + and no labels. Tapping any frame opens the phone's gallery (`<input type="file" accept="image/*">`); the photo is shrunk in the browser before it is saved (R3). A filled frame shows a small × to remove it.
+3. **Basics:** First name* and Last name*; Gender* (Female / Male pills); **Who you'd like to meet*** appears once Gender is chosen and reacts to it: Female shows **Only Girls** (selected by default) / **Both**, Male shows **Only Boys** (default) / **Both**. Then Birthday (month and day) and MBTI rows that open a picker.
+4. **Campus & schedule:** Major*, Academic year* and **Favourite ASU spot** rows; **Looking for a buddy to…*** pills (Study / Hangout / Both); the 5×5 free-block grid with "6 free blocks selected".
+5. **Prompts:** a doodle spot, then up to 3 prompt cards. A filled prompt shows the question, the answer and an edit button; an empty one is a dashed "Add a prompt" box (the first is required and tinted). The picker offers the 20 prompts in `prompts.md`, already-used ones greyed out, with a live "0/150" counter.
+6. **Interests:** a doodle spot, the picked tags as sage emoji pills with "5/8", and **Edit interests**, which opens the Interests picker.
+7. **Contact & socials** ("Shared with a buddy only after you both swipe right."): WhatsApp number* with a fixed **+962** box, then optional Instagram, Discord and X / Twitter, each with its icon.
+8. The tab bar (Me active), except during first-time setup.
+
+**Interests picker** (full screen): close ×, "Your interests" and a "5/8" counter; a doodle spot; "Pick up to 8. They help you find your kind of people."; "Your picks"; then the five categories from `interests.md` as pills with + (picked pills turn sage with ✓). At 8 picks the rest dim and a note says "That's 8! Remove one to pick another." A coral **Done** returns to the Edit tab.
+
+**Preview tab:** the student's own card exactly as others see it in the deck (Screen 3 layout), scrollable, with no Pass or Connect buttons. The overlap pill reads "Matching windows show here", since overlap depends on who is looking.
 
 **Empty state** (new student)
-All fields blank; the gender preference toggle hidden until Gender is chosen; prompt slots show "Pick a prompt"; extra photo slots show `#EFE9E0` placeholders; grid empty, counter "0 free blocks selected". Intro line: "Set up your profile. Fields marked * are required." Save disabled until all 11 required fields are filled.
+Empty frames, blank fields, gender preference hidden until Gender is chosen, three dashed prompt boxes, three dashed interest boxes, empty grid ("0 free blocks selected"), progress "0 of 11 required things done", Save disabled. No tab bar.
 
 **Loading state**
-* Photo check: the URL field shows a spinner and "Checking photo link…"; Save is disabled while any check runs.
-* Opening for edit: grey `#EFE9E0` bars in place of each field until data arrives.
+* Preparing a photo: the frame shows a spinner and "Preparing photo…"; Save is disabled until it finishes.
+* Opening for edit: grey `#EFE9E0` bars in place of each card until data arrives.
 * Saving: Save shows a spinner and "Saving…"; the form is locked.
 
 **Error state**
-* Photo check fails (R3): banner with the exact server reason, e.g. "Photo link must start with https://" or "Photo link must end in .jpg, .jpeg, .png or .webp", plus "2 attempts left".
-* Third consecutive failure (R4): photo fields disabled; banner "Too many invalid photo links. Try again in 14:59", counting down, with "Use clear, appropriate photos of yourself."
-* Missing required field, no extra photo, no prompt answer, or bad WhatsApp format (R5): each problem field outlined with one line ("Required", "Add at least one photo for the back of your card", "Answer at least one prompt", "Use digits only, e.g. 9627XXXXXXXX"); the page scrolls to the first.
-* Prompt answer over 150 characters: the counter turns coral at 150 and typing stops.
-* A preview image that no longer loads: grey box "Image can't be loaded"; the URL stays editable.
+* Not an image, or still over 100 KB after shrinking (R3): banner "That file isn't a photo. Pick a JPG, PNG or WebP image." and the frame is outlined in red.
+* Missing required item (R5): each problem is outlined with one line, e.g. "Add a second photo. Two photos are required.", "Answer at least one prompt", "Use digits only, e.g. 791234567"; the page scrolls to the first.
+* Prompt answer over 150 characters: the counter turns coral-text at 150 and typing stops.
 * Network failure on save: banner "Couldn't save your profile. Your changes are still here." with **Retry**.
 
 **Full state**
-Lina Haddad, Computer Science, Second Year, Female, Only Girls, Study. Main photo plus 2 extra photos. Prompts: "My go-to spot on campus is… because…" → "360 Square between lectures, because the shade and the falafel stand win every time." and "The class I'd happily explain to anyone is…" → "Structured Programming. I tutor it, so bring your loops!" MBTI INFJ, birthday 03-14, tags "Java OOP", "Competitive programming", "Coffee", "Chess", landmark 360 Square. WhatsApp 962791234567, Instagram `@lina.codes`. Grid with 6 free blocks. Save enabled.
+Lina Haddad, Female, Only Girls, birthday 03-14, INFJ; Computer Science, Second Year, Favourite ASU spot 360 Square, Study, 6 free blocks. Main photo, Photo 2 and the circle filled. Prompts: "My go-to spot on campus is… because…" → "360 Square between lectures, because the shade and the falafel stand win every time." and "The class I'd happily explain to anyone is…" → "Structured Programming. I tutor it, so bring your loops!" Interests (7/8): 💻 Coding, 🥇 Competitive programming, ♟️ Chess player, 🎌 Anime, 📚 Big bookworm, 🎧 Creating playlists, 🧩 Puzzles. WhatsApp +962 791234567, Instagram `@lina.codes`. Progress 11 of 11, Save enabled.
 
 ## Screen 3 — The Main Swipe Deck
 
@@ -136,41 +125,37 @@ Lina Haddad, Computer Science, Second Year, Female, Only Girls, Study. Main phot
 
 **Layout**
 1. **Header and tab bar:** the logo and "Campus Buddy" at the top; the tab bar at the bottom with Deck active (see Navigation).
-2. **Card front** (white, rounded):
-   * Main photo filling the top two-thirds.
-   * First name in large charcoal text, with the "🍰 B-DAY TODAY!!" tag when it applies (R10).
-   * Overlap Score badge in a sage pill ("3 matching windows"), or the R8 notice in its place.
-   * Major · Academic year on one line; Buddy preference as a pill.
-   * Flip button (↻ "More about Lina") in the top-right corner of the card.
-3. **Card back** (same card, turned over):
-   * Left column: three photo slots stacked top, middle, bottom. Filled slots show the extra photos; empty slots are `#EFE9E0` boxes.
-   * Beside and between the photos, zig-zagging down the card: each prompt question in small bold text with its answer underneath.
-   * Bottom: interest tag chips, MBTI, and the landmark in a sage pill with a pin icon.
-   * The back scrolls inside the card if the content is taller than the card; the flip button stays fixed in the corner.
-4. **Pass (✕)** in white with a charcoal icon, and **Like (♥)** in coral, under the card. They work from either side; swiping the card does the same.
+2. **One card at a time** (white, rounded), which **scrolls vertically inside itself** (R14). There is no flip.
+   * **Top:** the main photo; **First Last** name in large charcoal text, with the "🍰 B-DAY TODAY!!" tag on the photo when it applies (R10); the Overlap Score pill ("3 matching windows", or the R8 notice); the buddy preference pill; Major · Academic year.
+   * **Middle, a zig-zag of photos and prompts:** row 1, extra photo 1 (rounded square) left and prompt 1 right; row 2, prompt 2 left and extra photo 2 (circle) right; row 3, extra photo 3 (rounded square) left and prompt 3 right. A missing photo or prompt shows a plain `#EFE9E0` block so the zig-zag stays balanced.
+   * **Bottom:** "Into" with the interest tags (up to 8 emoji pills), the MBTI pill and the Favourite ASU spot pill; then "When Rania is free to meet": a read-only 5×5 grid with free blocks in sage and a ✓ where the viewer is free too, with a small legend.
+   * Scrolled down, a slim sticky strip keeps the name visible at the top of the card.
+3. **Pass** (white, look-away face) and **Connect** (coral, happy face) float over the bottom of the card while it scrolls. Swiping the card left or right does the same.
 
-Never on any card: last name, WhatsApp, Instagram, Discord (N4), birthday date or age (N5), or gender (R9).
+Never on any card: WhatsApp, Instagram, Discord or X (N4), birthday date or age (N5), or gender (R9).
 
 **Empty state**
 * **Deck Exhausted** (R7): the card area shows a doodle space and "You've seen everyone for now. New students join all the time — check back later." The Buddies tab still works.
 * **Daily Cap Reached** (N3): "That's your 15 for today. Come back tomorrow for a fresh deck." The Buddies tab still works.
-* **Card back with 1 extra photo and 1 prompt:** two placeholder slots; the prompt sits beside the first photo; the rest of the back stays in its usual place.
+* **A card with 1 extra photo and 1 prompt:** the zig-zag keeps its three rows, with `#EFE9E0` blocks in the empty places.
 
 **Loading state**
-* Deck loading: a card-shaped `#EFE9E0` placeholder with pulsing bars; Pass, Like and flip disabled.
-* After a swipe: the card animates off; the buttons stay disabled until the server confirms; then the next card appears front-side up.
+* Deck loading: a card-shaped `#EFE9E0` placeholder with pulsing bars; Pass and Connect disabled.
+* After a swipe: the card animates off; the buttons stay disabled until the server confirms; then the next card appears scrolled to the top.
+* Photos load one by one from the photo route; each shows `#EFE9E0` until it arrives.
 
 **Error state**
 * Deck fails to load: "Couldn't load your deck." with **Retry**.
 * Swipe fails to save: the card slides back; banner "Your swipe didn't go through. Try again."
 * Duplicate swipe rejected (N7): the card is skipped silently and the next one loads.
 * Session rejected: route to Screen 1.
-* A main photo that won't load: grey area with the first-name initial; the rest of the card renders. An extra photo that won't load on the back shows a `#EFE9E0` slot with a small broken-image line icon.
+* A main photo that won't load: grey area with the first-name initial; the rest of the card renders. An extra photo that won't load shows a `#EFE9E0` block with a small broken-image line icon.
 
 **Full state**
 Every example below is what Lina (Only Girls) sees, so every card and buddy is a girl (R15).
-* Front: Rania, 🍰 B-DAY TODAY!!, "3 matching windows", Computer Science · Second Year, Study pill. Buddies badge shows 2.
-* Back: three extra photos down the left. "Outside of class, you'll find me…" → "At the gym or losing at FIFA to my roommate." and "A study habit I swear by is…" → "Pomodoro and a good playlist." Tags "Java OOP", "Gym", "Football"; INTP; landmark pill "360 Square".
+* Top: Rania Odeh, 🍰 B-DAY TODAY!!, "3 matching windows", Study, Computer Science · Second Year. Buddies badge shows 2.
+* Zig-zag: three extra photos. Prompt 1 "Outside of class, you'll find me…" → "At the gym or losing at FIFA to my roommate."; prompt 2 empty (placeholder); prompt 3 "A study habit I swear by is…" → "Pomodoro and a good playlist."
+* Bottom: 💻 Coding, 📝 Study groups, 🎮 Gaming fan, ⚽ Football, 💪 Gym lover; INTP; Favourite ASU spot "Main Library"; free-blocks grid with ✓ on the 3 blocks Lina shares.
 * R8 example: Dana, Software Engineering, Third Year, Study, with the zero-overlap notice in place of the badge.
 
 ## Screen 4 — The 'Match Revealed' Modal
@@ -181,15 +166,15 @@ Every example below is what Lina (Only Girls) sees, so every card and buddy is a
 1. "It's a match!" in bold white on the coral backdrop. When opened from Screen 5, the heading is the buddy's first name instead.
 2. Main photo in a circle.
 3. First and Last name, Major · Academic year.
-4. Instagram and Discord rows, only if present.
+4. Instagram, Discord and X rows, only if present.
 5. **Open WhatsApp**: full-width coral button with a bold white label, opening `https://wa.me/<whatsapp_number>`.
-6. **See their card**: shows the card back (R14) inside the sheet, with "Back" to return.
+6. **See their card**: shows their full scrollable card (R14) inside the sheet, with "Back" to return.
 7. **Continue matching** (from Screen 3) or **Back to Buddies** (from Screen 5).
 
 No message box, chat field or inbox (N1).
 
 **Empty state**
-No Instagram or Discord: those rows are hidden. Name, Major, Year and the WhatsApp button always appear (required fields).
+No Instagram, Discord or X: those rows are hidden. Name, Major, Year and the WhatsApp button always appear (required fields).
 
 **Loading state**
 The backdrop, heading and photo circle appear immediately; name and contact rows show `#EFE9E0` bars; Open WhatsApp is disabled until the number arrives.
@@ -208,7 +193,7 @@ Details fail to load: "You matched! We couldn't load their details right now. Yo
 1. Header: the logo and the title "Your buddies" with the count; the tab bar at the bottom with Buddies active.
 2. Scrollable list on cream, one white row per buddy, newest match first:
    * Left: main photo thumbnail (circle), full name, and major under it.
-   * Right: WhatsApp icon button (coral), Instagram and Discord icon buttons (charcoal outline), shown only if present.
+   * Right: WhatsApp icon button (coral), Instagram, Discord and X icon buttons (charcoal outline), shown only if present.
    * Tapping anywhere outside the icon buttons opens Screen 4 for that buddy.
 
 **Empty state**
@@ -229,4 +214,4 @@ Three `#EFE9E0` placeholder rows with a circle and two bars each.
 
 ## Schema Updates Needed
 
-None. The fields this design needs (`gender_preference`, `prompts`, `mood_photo_urls` with 1–3 entries, `gender` required) were added to `data-model.md` on 2026-11-19.
+None. The fields this design needs (`gender_preference`, `prompts`, `extra_photos`, `x_handle`, `favourite_spot`, `password_hash`, curated `interest_tags`) are in `data-model.md` as of 2026-11-19.

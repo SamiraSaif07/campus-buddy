@@ -1,6 +1,6 @@
 # Prompts
 
-Students answer **1 to 3** of these prompts on Screen 2 (R5). Each answer is at most **150 characters**. Answers appear on the back of the card (R14).
+Students answer **1 to 3** of these prompts on Screen 2 (R5). Each answer is at most **150 characters**. Answers sit between the photos in the card's zig-zag (R14).
 
 This is a working draft: edit, swap or reword prompts freely during development, then keep this file as the single source for the list. There is no free-text "About me" field anywhere in the app (N8).
 

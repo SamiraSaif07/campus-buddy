@@ -1,6 +1,6 @@
 # Campus Buddy (ASU Matcher) — plan
 
-A mobile-first web app that helps shy and first-year students at Applied Science Private University find a study or hangout buddy, strictly platonic. Students sign in with an `@students.asu.edu.jo` email, set their free lecture blocks, and swipe through up to 15 profile cards a day, ordered by schedule overlap and matched with their own gender by default. Each card flips in place to show extra photos and answers to curated campus prompts. Contact details stay hidden until both students swipe right; then the app hands them off to WhatsApp, and every match stays on a Buddies screen. There is no in-app chat. Solo build, 8 weeks, zero budget, live demo on Demo Night.
+A mobile-first web app that helps shy and first-year students at Applied Science Private University find a study or hangout buddy, strictly platonic. Students sign in with an `@students.asu.edu.jo` email, set their free lecture blocks, and swipe through up to 15 profile cards a day, ordered by schedule overlap and matched with their own gender by default. Each card scrolls down to show a zig-zag of extra photos and answers to curated campus prompts, then interests and free blocks. Contact details stay hidden until both students swipe right; then the app hands them off to WhatsApp, and every match stays on a Buddies screen. There is no in-app chat. Solo build, 8 weeks, zero budget, live demo on Demo Night.
 
 | Order | File | What it answers |
 | :--- | :--- | :--- |
@@ -10,6 +10,7 @@ A mobile-first web app that helps shy and first-year students at Applied Science
 | | `screens.md` | Where each requirement happens (5 screens) |
 | | `design.md` | What each screen looks like, in all four states, and the visual system |
 | | `prompts.md` | The 20 prompts students answer |
+| | `interests.md` | The 42 interest tags students pick from |
 | | `data-model.md` | What we store |
 | | `architecture.md` | The pieces, and what each may and may not do |
 | | `stack.md` | What we build with, and what we rejected |

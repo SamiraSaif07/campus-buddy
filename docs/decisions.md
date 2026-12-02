@@ -7,7 +7,7 @@
 * **Consequence:** `main` history has one commit per feature or fix, and production deploys only from Git release tags.
 
 ## 2026-11-05 — Re-introduction of Profile Photos via URL Pointers
-The photo count (up to 4 mood photos) is superseded by the 2026-11-19 photos entry; the URL-only approach still stands.
+Superseded on 2026-11-19 by "Photos from the Phone Gallery Replace URLs".
 * **Context:** The initial project brief marked all image file uploads out-of-scope to adhere to strict zero-cost hosting limitations. However, a platonic matching deck lacks critical visual context and human connection without profile images.
 * **Decision:** Re-introduce a main profile photo and up to 4 auxiliary mood photos into the profile suite.
 * **Rejection:** Rejected direct binary image file uploads, asset payload handling, and custom cloud file hosting infrastructure.
@@ -52,6 +52,7 @@ Superseded by the 2026-11-05 server-side URL check entry.
 * **Consequence:** One query path to build and test. Filtering is listed as out of scope in `brief.md`.
 
 ## 2026-11-05 — Social Handles Limited to Instagram and Discord
+*Superseded on 2026-11-19 by "X (Twitter) Added to Socials".*
 * **Context:** The profile needed optional social links revealed after a mutual match.
 * **Decision:** Collect and display only Instagram and Discord handles, alongside the required WhatsApp number.
 * **Rejection:** Killed Twitter (X) and rejected any other social platforms.
@@ -71,6 +72,7 @@ Superseded by the 2026-11-19 History Buddies screen entry.
 * **Consequence:** The sign-in gate is a format check plus a simulated code, not real identity verification. Docs describe it as an ASU-email-gated sign-in, not a verified identity. Real closed-loop verification is post-MVP.
 
 ## 2026-11-05 — Name Split into First and Last Name
+*The split stands; withholding the last name is superseded on 2026-11-19 by "Full Name on the Card".*
 * **Context:** Cards show only a first name and N4 withholds last names until a mutual match, but the profile stored a single full name.
 * **Decision:** Store `first_name` and `last_name` as separate required fields.
 * **Rejection:** Rejected deriving the first name from a single full-name field, which breaks on multi-part names.
@@ -149,6 +151,7 @@ Superseded by the 2026-11-19 History Buddies screen entry.
 * **Consequence:** Students in longer programs can state their year accurately.
 
 ## 2026-11-05 — Moved Vision Check to Server as URL Format Check
+*Superseded on 2026-11-19 by "Photos from the Phone Gallery Replace URLs".*
 * **Context:** A real image model needs a paid cloud API key, and a check that runs only in the browser can be skipped by overriding a client-side flag from the browser console.
 * **Decision:** The simulated Vision check is a server-side check of the URL text only: it must use `https` and end in `.jpg`, `.jpeg`, `.png`, or `.webp`. It never inspects the image and returns a specific rejection reason.
 * **Rejection:** Rejected a client-side check, and rejected a real image model.
@@ -186,13 +189,14 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
   * Screen 3 has a top bar with a Matches button showing a count badge, and an Edit profile button.
   * A rejected duplicate swipe (N7) is skipped silently, with no error shown.
   * A photo URL that fails to load shows a grey box with the student's first-name initial; the rest of the card renders normally.
-  * Gender and MBTI default to blank ("Prefer not to say"); MBTI is a picker of the 16 types; interest tags are typed and added with Enter.
+  * Gender and MBTI default to blank ("Prefer not to say"); MBTI is a picker of the 16 types; interest tags are typed and added with Enter (superseded on 2026-11-19 by "Curated Interest Tags").
   * The schedule grid shows a "N free blocks selected" counter.
   * The on-screen wording for empty, loading and error states is as written in `design.md`.
 * **Rejection:** Rejected showing an error for a duplicate swipe, and rejected a broken-image icon in place of the initial fallback.
 * **Consequence:** `design.md` is the reference for every screen ticket in `docs/tickets/`.
 
 ## 2026-11-19 — Five Screens, with the Card Flip as a State of Screen 3
+*The five screens stand; the flip is superseded the same day by "Scrollable Card Replaces the Card Flip".*
 * **Context:** Students needed more than the card front to decide, and the sitemap drew the extra info as its own page.
 * **Decision:** Keep five screens: Gateway, Me, Deck, Match Revealed (modal), History Buddies. The extra info is the back of the same card, shown by an in-place 3D flip on Screen 3 (an instant swap with reduced motion).
 * **Rejection:** Rejected a separate profile-details page or route.
@@ -205,6 +209,7 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Consequence:** R13 now describes Screen 5. Ticket 09 builds the Buddies screen instead of the drawer.
 
 ## 2026-11-19 — Photos: 1 Main + 1 Required Extra + 2 Optional
+*The counts stand; URLs and the "card back" are superseded the same day by "Photos from the Phone Gallery Replace URLs" and "Scrollable Card Replaces the Card Flip".*
 * **Context:** The card back needs photos, and an empty back would look broken.
 * **Decision:** Every profile has a main photo (front) and 1–3 extra photos (back); the first extra is required. Empty slots show a `#EFE9E0` placeholder so the layout keeps its shape. All remain URL strings checked by R3.
 * **Rejection:** Rejected up to 4 optional mood photos, and rejected collapsing the layout when slots are empty.
@@ -289,3 +294,50 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Rejection:** Rejected adding a reset ticket to the remaining build weeks.
 * **Consequence:** No "Forgot password?" link in the MVP screens. Listed as out of scope in `brief.md`.
 
+## 2026-11-19 — Photos from the Phone Gallery Replace URLs
+* **Context:** Seeing Screen 2 as a mockup showed that typed photo URLs don't work on a phone: nobody has a public image link ready.
+* **Decision:** Each photo frame opens the phone gallery. The browser shrinks the picture (about 800 px, WebP or JPEG, aiming for 40–60 KB) and the server accepts only a WebP or JPEG data URL of at most 100 KB. Photos are stored in Postgres as `main_photo` and `extra_photos`, served by a photo route so deck responses stay small. The 3-strike lockout (R4) is dropped: with a gallery picker the only failure is "not an image", shown inline.
+* **Rejection:** Rejected keeping URL fields, rejected paid or extra image hosting (Cloudinary, S3, Firebase Storage), and rejected keeping the lockout.
+* **Consequence:** R3 and N6 are rewritten and R4 is removed. Up to 4 photos of 100 KB per student means over a thousand students fit in Neon's free 0.5 GB. Risk 5 is now about storage size and moderation. Ticket 12 becomes "Photo wall and upload check". Seed photos must be illustrated avatars or photos of people who agreed, never strangers' pictures from the web.
+
+## 2026-11-19 — Me Screen Redesign
+* **Context:** The first Screen 2 mockup read like a long plain form, with none of the warmth of the deck or the welcome screen.
+* **Decision:** Screen 2 gets a Save button top-right and Edit | Preview tabs (Tantan-style), a progress card, a tilted photo wall (BeFriend-style: main photo and photo 2 required, a circle and a rectangle optional), grouped white cards (Basics, Campus & schedule, Prompts, Interests, Contact & socials), doodle spots for hand-drawn illustrations (Badoo-style), and a reactive gender toggle (Female → Only Girls / Both; Male → Only Boys / Both). The "Never shown on your card" and "only shown after a mutual match" notes are removed. Contact & socials says once: "Shared with a buddy only after you both swipe right."
+* **Rejection:** Rejected copying any app's logo, art or screens; only layout ideas are borrowed.
+* **Consequence:** `design.md`, `screens.md` and ticket 11 describe the new layout.
+
+## 2026-11-19 — Full Name on the Card
+* **Context:** The last name was withheld until a mutual match. The project owner decided it is not sensitive: names are already public on LinkedIn.
+* **Decision:** First and last name both show at the top of every card. Contact details (WhatsApp, Instagram, Discord, X) stay hidden until a mutual match.
+* **Rejection:** Rejected keeping the last name hidden. Claude flagged that a full name plus favourite spot and free blocks makes a student easier to find before they agree to connect; the owner accepted that trade-off.
+* **Consequence:** R9, N4, `architecture.md` and tickets 05 and 06 no longer withhold the last name.
+
+## 2026-11-19 — X (Twitter) Added to Socials
+* **Context:** Some students live on X more than on Instagram or Discord.
+* **Decision:** Add an optional `x_handle`, shown with Instagram and Discord only after a mutual match.
+* **Rejection:** Rejected adding more platforms.
+* **Consequence:** `data-model.md`, R11, R13, N4, `brief.md` and tickets 08 and 09 include X.
+
+## 2026-11-19 — Curated Interest Tags
+* **Context:** Free-typed tags were messy and hard to match on, and other apps showed that tappable emoji tags feel friendlier.
+* **Decision:** Students pick up to 8 tags from `interests.md`: 42 emoji tags in 5 categories (Study & campus, Hobbies & creative, Film & TV, Reading & books, Sports & fitness). Study & campus is written for every faculty, not only IT.
+* **Rejection:** Rejected free-typed tags, and rejected food, values, travel and lifestyle categories.
+* **Consequence:** New `interests.md`; `interest_tags` holds 0–8 tags from it; R5 and N8 updated. "Competitive programming" uses 🥇 so it doesn't share 🏆 with "Self-help books".
+
+## 2026-11-19 — "Favourite ASU Spot" Replaces "Preferred ASU Landmark"
+* **Context:** "Preferred ASU landmark" sounded formal.
+* **Decision:** The field is `favourite_spot`, labelled "Favourite ASU spot", chosen from the ASU Spots list (same five places).
+* **Rejection:** Rejected keeping the old label.
+* **Consequence:** All docs use the new name.
+
+## 2026-11-19 — Scrollable Card Replaces the Card Flip
+* **Context:** None of the matching apps reviewed (Tantan, Bumble, Badoo, BeFriend) uses a flip; they all scroll, which is simpler to build and easier to use.
+* **Decision:** Each card scrolls vertically inside itself. Top: main photo, full name, birthday tag, overlap pill, buddy preference, major and year. Middle: a zig-zag of the 3 extra photos and 3 prompts (photo left / prompt right, prompt left / circle photo right, photo left / prompt right), with `#EFE9E0` blocks for missing ones. Bottom: interest tags, MBTI, favourite spot, and a read-only grid of free blocks marking the ones the viewer shares. Pass (look-away face) and Connect (happy face) float over the card. The same card is used by the Screen 2 Preview tab (no buttons) and Screen 4's "See their card".
+* **Rejection:** Rejected the 3D flip and its flip button, and rejected heart and ✕ icons (a heart reads as dating).
+* **Consequence:** R9 and R14 rewritten; ticket 10 becomes "Scrollable card details"; the cut order now drops the free-blocks grid instead of the flip animation.
+
+## 2026-11-19 — v2: Spotify Music Taste
+* **Context:** Music taste is a big conversation starter, but connecting to Spotify needs OAuth and an external API.
+* **Decision:** Log Spotify music-taste integration as a v2 feature.
+* **Rejection:** Rejected building it in the MVP.
+* **Consequence:** Listed as out of scope in `brief.md`.
