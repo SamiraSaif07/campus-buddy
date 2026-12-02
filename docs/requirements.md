@@ -49,7 +49,7 @@
 * **Done when:** The tag appears on profiles whose birthday matches today's date and on no others.
 
 ### R11 — Match Revealed Modal (Screen 4)
-* **Specification:** When a user's right-swipe completes a mutual right-swipe, a modal opens over Screen 3 showing: main photo, First Name, Last Name, Major, Academic Year, Instagram, Discord and X handles (each only if present), a click-to-open WhatsApp link, and a "See their card" control that shows the full R14 card. The same modal reopens when the user taps a buddy on Screen 5.
+* **Specification:** When a user's right-swipe completes a mutual right-swipe, a modal opens over Screen 3 headed "Buddy found!" showing: both students' main photos with a high-five between them, the buddy's First Name, Last Name, Major, Academic Year, Instagram, Discord and X handles (each only if present), a click-to-open WhatsApp link, and a "See their card" control that shows the full R14 card. The same modal reopens when the user taps a buddy on Screen 5.
 * **Done when:** A mutual right-swipe immediately opens the modal with the listed fields and a working WhatsApp link, and tapping a buddy on Screen 5 opens the same modal for that buddy.
 
 ### R12 — Separate Sign-Up and Log-In with a Campus Buddy Password (Screen 1)

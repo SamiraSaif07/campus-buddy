@@ -14,22 +14,26 @@ Five screens, mobile-first. Every field named below exists in `data-model.md`. E
 | :--- | :--- | :--- |
 | Page background | Warm Cream `#F7F3EE` | Every screen's background |
 | Surfaces | White `#FFFFFF` | Cards, inputs, list rows, modal sheet |
-| Primary accent | Warm Coral `#F26B3A` | Connect, Save, Open WhatsApp, active states, Match Revealed backdrop |
+| Primary accent | Terracotta Coral `#E57C5A` | Connect, Save, Continue, Verify, active tab, badges, progress bar, "Main photo" badge, the logo's coral circle |
+| WhatsApp | Deep Sage `#3E8E76` | Every Open WhatsApp button and WhatsApp icon button (Screens 4 and 5) |
 | Secondary accent | Sage Mint `#BCE0D3` (pills) and `#4BA38A` (icons) | Overlap Score pill, Favourite ASU spot pill, picked interest pills, free cells in the grids, verified tick, "Study" pill |
 | Text | Charcoal `#1E1E1E` | All body text and headings |
 | Placeholder | Warm neutral `#EFE9E0` | Empty photo or prompt places in the card's zig-zag, loading placeholders |
 
 **Contrast rules** (checked against WCAG AA)
 * Charcoal on cream (15:1), white (17:1) or sage pills (11.7:1): fine for all text.
-* White text on coral is only 3:1. Use it only for **bold labels of 19px or larger** (buttons, the "It's a match!" heading). Smaller text on coral uses charcoal (5.5:1).
-* Never use coral or `#4BA38A` for body text on cream or white (under 3:1). They are for buttons, icons and accents only.
+* **Every label and icon on coral is charcoal** (5.8:1). White on `#E57C5A` is only 2.85:1, under even the 3:1 large-text minimum, so white is never used on coral.
+* White on deep sage `#3E8E76` is 3.9:1: only for **bold labels of 19px or larger** and icons (the WhatsApp buttons).
+* Never use coral, `#3E8E76` or `#4BA38A` for body text on cream or white. They are for buttons, icons and accents only; coral-coloured text uses the darker `#B4441C` (5.5:1).
+* Disabled coral buttons use `#F6B79F` with a charcoal label; disabled WhatsApp buttons use `#A9CFC2` with a charcoal label.
 
 **Personality**
-Friendly, cozy and campus-oriented. Empty states and headers leave room for small hand-drawn doodles (to be drawn later; not required to ship). Colour inspiration came from Tantan; only the palette mood is borrowed, never its logo, mascot or screens.
+Friendly, cozy and campus-oriented. Three spot illustrations sit centred on cream with no border: the Prompts card, the Interests card and the Interests picker header (Screen 2). The mockups use the project owner's sticker picks; they are swappable image files, and any illustration that ships must be original or properly licensed. Empty states leave room for more doodles later. Colour inspiration came from Tantan; only the palette mood is borrowed, never its logo, mascot or screens.
 
 **Motion**
 * A swiped card slides off in about 0.3s; with reduced motion enabled the next card simply replaces it.
 * Every gesture also has a visible button (swipe left = Pass, swipe right = Connect).
+* A new match plays a one-time confetti burst (`canvas-confetti`, coral `#E57C5A`, sage `#BCE0D3` / `#3E8E76` and gold `#E8B54A`) for about 1.5s when Screen 4 opens, then clears; reopening a buddy from Screen 5 plays no confetti. With reduced motion enabled there is no burst.
 
 ## Navigation
 
@@ -93,12 +97,12 @@ No Student row is created on this screen. After sign-up, the email and the passw
 2. **Your photos:** a photo wall of four slightly tilted frames, like photos hung on a wall. "Main photo" (coral badge, large rectangle, required) and "Photo 2" (sage badge, small rectangle, required); a circle and a rectangle that are optional, dashed, with a + and no labels. Tapping any frame opens the phone's gallery (`<input type="file" accept="image/*">`); the photo is shrunk in the browser before it is saved (R3). A filled frame shows a small × to remove it.
 3. **Basics:** First name* and Last name*; Gender* (Female / Male pills); **Who you'd like to meet*** appears once Gender is chosen and reacts to it: Female shows **Only Girls** (selected by default) / **Both**, Male shows **Only Boys** (default) / **Both**. Then Birthday (month and day) and MBTI rows that open a picker.
 4. **Campus & schedule:** Major*, Academic year* and **Favourite ASU spot** rows; **Looking for a buddy to…*** pills (Study / Hangout / Both); the 5×5 free-block grid with "6 free blocks selected".
-5. **Prompts:** a doodle spot, then up to 3 prompt cards. A filled prompt shows the question, the answer and an edit button; an empty one is a dashed "Add a prompt" box (the first is required and tinted). The picker offers the 20 prompts in `prompts.md`, already-used ones greyed out, with a live "0/150" counter.
-6. **Interests:** a doodle spot, the picked tags as sage emoji pills with "5/8", and **Edit interests**, which opens the Interests picker.
+5. **Prompts:** a spot illustration, then up to 3 prompt cards. A filled prompt shows the question, the answer and an edit button; an empty one is a dashed "Add a prompt" box (the first is required and tinted). The picker offers the 20 prompts in `prompts.md`, already-used ones greyed out, with a live "0/150" counter.
+6. **Interests:** a spot illustration, the picked tags as sage emoji pills with "5/8", and **Edit interests**, which opens the Interests picker.
 7. **Contact & socials** ("Shared with a buddy only after you both swipe right."): WhatsApp number* with a fixed **+962** box, then optional Instagram, Discord and X / Twitter, each with its icon.
 8. The tab bar (Me active), except during first-time setup.
 
-**Interests picker** (full screen): close ×, "Your interests" and a "5/8" counter; a doodle spot; "Pick up to 8. They help you find your kind of people."; "Your picks"; then the five categories from `interests.md` as pills with + (picked pills turn sage with ✓). At 8 picks the rest dim and a note says "That's 8! Remove one to pick another." A coral **Done** returns to the Edit tab.
+**Interests picker** (full screen): close ×, "Your interests" and a "5/8" counter; a spot illustration; "Pick up to 8. They help you find your kind of people."; "Your picks"; then the five categories from `interests.md` as pills with + (picked pills turn sage with ✓). At 8 picks the rest dim and a note says "That's 8! Remove one to pick another." A coral **Done** returns to the Edit tab.
 
 **Preview tab:** the student's own card exactly as others see it in the deck (Screen 3 layout), scrollable, with no Pass or Connect buttons. The overlap pill reads "Matching windows show here", since overlap depends on who is looking.
 
@@ -162,28 +166,29 @@ Every example below is what Lina (Only Girls) sees, so every card and buddy is a
 
 **Serves:** R11, N1, N4
 
-**Layout** (coral backdrop over Screen 3 or Screen 5; white sheet in the middle)
-1. "It's a match!" in bold white on the coral backdrop. When opened from Screen 5, the heading is the buddy's first name instead.
-2. Main photo in a circle.
-3. First and Last name, Major · Academic year.
-4. Instagram, Discord and X rows, only if present.
-5. **Open WhatsApp**: full-width coral button with a bold white label, opening `https://wa.me/<whatsapp_number>`.
-6. **See their card**: shows their full scrollable card (R14) inside the sheet, with "Back" to return.
-7. **Continue matching** (from Screen 3) or **Back to Buddies** (from Screen 5).
+**Layout** (full-screen modal over Screen 3 or Screen 5, on the plain cream background; no coloured backdrop)
+1. A circular white **✕ Close** button in the top-right corner.
+2. Heading in bold charcoal, never overlapping the photos: **"Buddy found!"** with "You both said yes. Say hi!" underneath. Opened from Screen 5, the heading is **"You & <first name>"** (e.g. "You & Huda").
+3. **High-five hero:** the viewer's circular photo higher on the left (labelled "You") and the buddy's lower on the right (labelled with their first name), with a high-five illustration between them: two palms meeting in the centre with the wrists tilted outward into a V, one sage cuff and one coral cuff, and small motion lines. The illustration is an inline SVG drawn for the mockup; it can be swapped for the project owner's own drawing later without changing the layout.
+4. A white rounded sheet below with the buddy's **First and Last name** and **Major · Academic year**.
+5. Social rows, only if present: **Instagram** and **X** open the profile (`https://instagram.com/<handle>`, `https://x.com/<handle>`); **Discord** has a **Copy** button, because Discord has no public profile link that works from a username alone. Each row has its platform icon; in the build, use the official marks from each platform's brand kit (the mockups use the Discord mark from Simple Icons and generic Instagram and X icons).
+6. **Open WhatsApp**: full-width deep sage `#3E8E76` pill with a bold white label, opening `https://wa.me/<whatsapp_number>`.
+7. **See their card**: outlined pill; shows their full scrollable card (R14) inside the modal, with "Back" to return.
+8. **Continue matching** (from Screen 3) or **Back to Buddies** (from Screen 5) as a text link. ✕ does the same.
 
-No message box, chat field or inbox (N1).
+When the modal first opens from a new match, a one-time **confetti burst** (coral, sage and gold pieces) plays and fades out on its own (see Motion). Nothing decorative stays on the background. No message box, chat field or inbox (N1).
 
-**Empty state**
-No Instagram, Discord or X: those rows are hidden. Name, Major, Year and the WhatsApp button always appear (required fields).
+**Empty state** (WhatsApp only)
+No Instagram, Discord or X: a cream note "No extra socials added. WhatsApp is the way to say hi." replaces the rows. Name, Major, Year and the WhatsApp button always appear (required fields). Example: "You & Huda", opened from Buddies, with Back to Buddies.
 
 **Loading state**
-The backdrop, heading and photo circle appear immediately; name and contact rows show `#EFE9E0` bars; Open WhatsApp is disabled until the number arrives.
+The heading, the viewer's photo and the high-five appear immediately; the buddy's photo circle, name and social rows show `#EFE9E0` placeholders; Open WhatsApp is disabled (light sage) until the number arrives.
 
 **Error state**
-Details fail to load: "You matched! We couldn't load their details right now. You'll find them on your Buddies screen." with **Close**. The match is already stored, so it appears on Screen 5.
+Details fail to load: "We couldn't load their details right now. Your match is saved. You'll find them on your Buddies screen." with a coral **Go to Buddies** button (charcoal label) and an outlined **Close**. The match is already stored, so it appears on Screen 5.
 
 **Full state**
-"It's a match!" Rania's photo. "Rania Odeh", Computer Science · Second Year. Instagram `@rania.o`, Discord `rania#2048`. Open WhatsApp active, See their card, Continue matching.
+"Buddy found!", the viewer and Rania high-fiving. "Rania Odeh", Computer Science · Second Year. Instagram `@rania.o`, Discord `rania#2048` with Copy, X `@raniaodeh`. Open WhatsApp active, See their card, Continue matching.
 
 ## Screen 5 — History Buddies
 
@@ -193,7 +198,7 @@ Details fail to load: "You matched! We couldn't load their details right now. Yo
 1. Header: the logo and the title "Your buddies" with the count; the tab bar at the bottom with Buddies active.
 2. Scrollable list on cream, one white row per buddy, newest match first:
    * Left: main photo thumbnail (circle), full name, and major under it.
-   * Right: WhatsApp icon button (coral), Instagram, Discord and X icon buttons (charcoal outline), shown only if present.
+   * Right: WhatsApp icon button (deep sage, white icon), Instagram, Discord and X icon buttons (charcoal outline), shown only if present.
    * Tapping anywhere outside the icon buttons opens Screen 4 for that buddy.
 
 **Empty state**

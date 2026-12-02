@@ -28,7 +28,7 @@ Five screens. Mobile-first: one column, designed for a 390–420px phone width. 
 
 ### 4. Screen 4: The 'Match Revealed' Modal
 * Purpose: celebrate a mutual match and hand off to WhatsApp.
-* UI Elements: modal over Screen 3 (or Screen 5) with "It's a match!" heading, main photo, First and Last Name, Major, Academic Year, Instagram, Discord and X (if present), "Open WhatsApp" button, "See their card" control (shows their full scrollable card), and "Continue matching" (or "Back to Buddies" when opened from Screen 5).
+* UI Elements: modal over Screen 3 (or Screen 5) on cream with a "Buddy found!" heading ("You & <first name>" from Screen 5), both students' photos high-fiving, a close ✕, First and Last Name, Major, Academic Year, Instagram, Discord and X (if present), "Open WhatsApp" button, "See their card" control (shows their full scrollable card), and "Continue matching" (or "Back to Buddies" when opened from Screen 5).
 * Requirements Served: R11, N1, N4
 
 ### 5. Screen 5: History Buddies

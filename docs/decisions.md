@@ -234,6 +234,7 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Consequence:** A lightweight 3-strike community flag with auto-suspension is logged as a v2 feature.
 
 ## 2026-11-19 — Visual System: Warm Cream, Coral and Sage
+*The coral `#F26B3A` and the white-on-coral rule are superseded on 2026-12-02 by "Softer Coral and a Deep Sage WhatsApp Button".*
 * **Context:** The app needed a friendly, campus-oriented look before Figma. Colour inspiration came from Tantan.
 * **Decision:** Cream `#F7F3EE` background, white `#FFFFFF` surfaces, coral `#F26B3A` primary accent, sage `#BCE0D3` / `#4BA38A` secondary accent, charcoal `#1E1E1E` text, warm neutral `#EFE9E0` placeholders. Mobile-first at 390–420px, centered column on laptops.
 * **Rejection:** Rejected copying any app's logo, mascot or screens; only the palette mood is borrowed.
@@ -341,3 +342,28 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Decision:** Log Spotify music-taste integration as a v2 feature.
 * **Rejection:** Rejected building it in the MVP.
 * **Consequence:** Listed as out of scope in `brief.md`.
+
+## 2026-12-02 — Softer Coral and a Deep Sage WhatsApp Button
+* **Context:** On the mockups, `#F26B3A` read as loud and harsh, especially as a full-screen backdrop.
+* **Decision:** The primary accent becomes terracotta coral `#E57C5A` on every screen (logo included), always with charcoal `#1E1E1E` labels and icons (5.8:1). Open WhatsApp buttons and WhatsApp icon buttons use deep sage `#3E8E76` with white (3.9:1, bold 19px or larger, and icons only).
+* **Rejection:** Rejected keeping `#F26B3A`, and rejected white text on `#E57C5A` (2.85:1 fails even the large-text minimum).
+* **Consequence:** `design.md` colour table and contrast rules updated; all five screens on the design canvas recoloured.
+
+## 2026-12-02 — Match Revealed Redesign: "Buddy Found!" and a High-Five
+* **Context:** The first Screen 4 mockup had a full orange backdrop, only one photo, and the heading running behind it.
+* **Decision:** Screen 4 sits on plain cream with a ✕ close button, the heading "Buddy found!" ("You & <first name>" when opened from Buddies), both students' photos (viewer higher on the left, buddy lower on the right) with a high-five between them, then the buddy's name and major, social rows (Instagram and X open the profile; Discord has a Copy button, since Discord has no public profile link from a username), a deep sage Open WhatsApp button, an outlined See their card button, and the Continue matching / Back to Buddies link. Error adds a coral "Go to Buddies" button.
+* **Rejection:** Rejected "It's a match!" (dating-app wording; works against Risk 9) and rejected drawing platform logos by hand; the build uses each platform's official icon from its brand kit.
+* **Consequence:** `design.md` Screen 4, `screens.md`, R11 and ticket 08 updated. The high-five is an inline SVG that can be swapped for the owner's own drawing.
+
+## 2026-12-02 — One-Time Confetti Burst Instead of a Confetti Background
+* **Context:** Static confetti drawn on the background made the modal look busy.
+* **Decision:** When Screen 4 opens for a new match, `canvas-confetti` plays one burst (coral, sage, gold) for about 1.5s and clears; nothing decorative stays on screen. No burst when reopening from Buddies or with reduced motion enabled.
+* **Rejection:** Rejected static confetti, and rejected Lottie or video effects as too heavy.
+* **Consequence:** `stack.md` lists `canvas-confetti` as a vendored script in `/public/vendor/`; ticket 08 covers the burst.
+
+## 2026-12-02 — Spot Illustrations on Screen 2
+* **Context:** The doodle spots on Screen 2 were dashed placeholders.
+* **Decision:** Three spot illustrations, centred on cream with no border: the Prompts card, the Interests card and the Interests picker header. The mockups use stickers the owner picked; they are separate image files that can be replaced.
+* **Rejection:** Rejected keeping the dashed placeholders.
+* **Consequence:** Before anything ships or is shown publicly, the illustrations must be the owner's own drawings or properly licensed art. The current stickers show characters from existing anime, which the public repo and Demo Night should not use without permission.
+
