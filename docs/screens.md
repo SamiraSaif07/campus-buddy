@@ -21,8 +21,8 @@ Five screens. Mobile-first: one column, designed for a 390–420px phone width. 
   * Bottom: interest tags, MBTI, Favourite ASU spot, and a read-only grid of their free blocks.
   * Controls: Pass (look-away face) and Connect (happy face), floating over the card while it scrolls; swiping does the same.
 * Blocking states:
-  * "Daily Cap Reached": shown after 15 swipes on the current Asia/Amman date.
-  * "Deck Exhausted": shown when no unswiped candidates remain.
+  * "Daily Cap Reached": shown after 15 swipes on the current Asia/Amman date; it wins even when no candidates remain.
+  * "Deck Exhausted": shown when no unswiped candidates remain and the cap is not reached.
   * The tab bar works in both.
 * Requirements Served: R7, R8, R9, R10, R14, R15, N3, N4, N5, N7
 

@@ -4,7 +4,7 @@
 
 First-year and introverted undergraduates at Applied Science Private University (ASU) experience severe social anxiety, isolation, and institutional friction. The sheer scale of the campus makes finding compatible study or social peers intimidating.
 
-Today, students try to bridge this gap through massive, unstructured 500+ member course WhatsApp groups. In these groups, peer-to-peer study plans and genuine attempts at social connection get lost instantly under a wall of chat noise. There is also no structured way for students to filter potential peers by compatible schedule windows, shared academic courses, or specific campus landmarks. (Comparing shared courses is a post-MVP feature; the MVP matches on schedule overlap, major, and buddy preference.)
+Today, students try to bridge this gap through massive, unstructured 500+ member course WhatsApp groups. In these groups, peer-to-peer study plans and genuine attempts at social connection get lost instantly under a wall of chat noise. There is also no structured way for students to filter potential peers by compatible schedule windows, shared academic courses, or specific campus landmarks. (Comparing shared courses is a post-MVP feature; the MVP orders the deck by schedule overlap and shows major and buddy preference on each card.)
 
 **What it costs them:** hours of wasted effort, heightened social anxiety, safety concerns from exposed phone numbers, and an isolated university experience.
 

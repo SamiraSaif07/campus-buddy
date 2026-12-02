@@ -7,8 +7,8 @@
 
 ## 2. Branching Strategy
 * `main`: Always deployable, stable, and running. Never commit code directly to `main`. *Exception:* Setting up the initial repository structure, updating the top-level project `README.md`, or patching immediate text layout bugs in `/docs` markdown files is allowed directly on `main`.
-* `feature/*`: One branch per structural feature milestone (e.g., `feature/01-user-cards`, `feature/02-schedule-blocks`). 
-* `fix/*`: One branch per verified codebase bug fix (e.g., `fix/03-email-domain-check`).
+* `feature/*`: One branch per structural feature milestone (e.g., `feature/01-project-skeleton`, `feature/02-database-tables`). 
+* `fix/*`: One branch per verified codebase bug fix (e.g., `fix/04-email-domain-check`).
 * **Branch Mechanics:** All branches must branch directly from the latest pulled version of `main`. Branch naming slugs must be entirely lowercase, use alphanumeric characters, and use hyphens for spacing (`kebab-case`).
 
 ## 3. Commit Message Formatting

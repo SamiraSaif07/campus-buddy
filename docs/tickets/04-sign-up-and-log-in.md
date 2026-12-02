@@ -15,4 +15,4 @@ Every visit starts here: new students sign up once with a code, and returning st
 * The empty, loading, error and full states of every view match design.md, Screen 1.
 
 **Touches**
-Screen 1 in `/public`, sign-up and log-in routes in `/server/routes`, a small password helper using `crypto.scrypt`, `students` table (read only)
+Screen 1 in `/public`, sign-up and log-in routes in `/server/routes`, the password helper from ticket 03 (`/server/helpers/password.js`), `students` table (read only)

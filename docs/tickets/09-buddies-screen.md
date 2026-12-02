@@ -9,6 +9,7 @@ The match modal shows only once; without one place to find every buddy again, a 
 * Tapping a row opens the Screen 4 modal for that buddy, headed with their first name, with "Back to Buddies".
 * The Buddies tab works from the Daily Cap Reached and Deck Exhausted states, and the Deck tab returns to Screen 3.
 * The list survives a page reload and a new sign-in.
+* The count badge on the Buddies tab equals the number of rows in the list.
 * The empty, loading and error states match design.md, Screen 5.
 
 **Touches**

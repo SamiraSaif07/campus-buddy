@@ -8,10 +8,11 @@ This framework governs all development processes, file structure configurations,
 ## 2. Directory & Repository File Layout Architecture
 All code files must live strictly within the following clean decoupled layout map:
 * `/public/` — Frontend client viewport assets (`index.html`, `styles.css`, `app.js`).
-* `/server/db/` — Native database driver setup and `pg` connection pool configuration files.
-* `/server/routes/` — Express route handler scripts (exactly one route file corresponding to each functional screen).
+* `/server/` — only the server entry file (`index.js`) and `/server/helpers/`, which holds small shared helpers such as the `crypto.scrypt` password helper (`password.js`), used by the sign-up and profile routes and by the seed script.
+* `/server/db/` — Native database driver setup, the `pg` connection pool configuration and the table script.
+* `/server/routes/` — Express route handler scripts, one route file per functional screen (Screen 1 sign-up and log-in, Screen 2 profile, Screen 3 deck, Screen 4 match, Screen 5 buddies). A screen's file may hold several related routes: the Screen 3 file holds the deck, photo and swipe routes, and the Screen 4 file holds the match-details and student-card routes. Do not add a route file that is not tied to a screen.
 * `/seed/` — Persistent database initial static profile pre-seeding scripts.
-* `/tests/` — Automated R7 and N3 test files.
+* `/tests/` — Automated test files: R7 and N3 (mandatory, see section 5) plus every `node --test` item listed in a ticket's "Done when".
 
 ## 3. Strict Naming & Casing Conventions
 * File and Folder Names: Lowercase kebab-case format only (`user-profile-cards.js`).
@@ -28,6 +29,7 @@ All code files must live strictly within the following clean decoupled layout ma
 * Mandatory Automated Test Coverage:
   * Requirement R7: The hierarchical database sorting query routine (overlap score descending, then random tie-breaker).
   * Requirement N3: The 15-card daily cap log query calculation.
+  * Plus every test a ticket's "Done when" lists, for example the cap-over-exhausted rule and `shared_blocks` in ticket 05, N7 in ticket 07, the card and match-details routes in ticket 08, R3 and N6 in ticket 12, and R10 in ticket 13.
 * Frontend layout validations, forms, and views are verified by hand at a mobile screen layout width; they do not use automated browser scripts.
 
 ## 6. Absolute System Directives ("The Never List")
@@ -39,5 +41,4 @@ All code files must live strictly within the following clean decoupled layout ma
 
 ## 7. Data Handling Rules
 * Every query uses `pg` parameterized placeholders (`$1`, `$2`, …) through the connection pool. Never build SQL by joining strings with user input.
-* Major string validations inside matching engines must utilize case-insensitive, whitespace-trimmed comparison filters.
 * All operational timestamp properties must be generated and stored natively in UTC format, converting to Asia/Amman timezone constraints only when counting the daily cap and checking birthdays.

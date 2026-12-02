@@ -139,6 +139,7 @@ Superseded by the 2026-11-19 History Buddies screen entry.
 * **Consequence:** Random IDs reduce the risk but do not remove it. Real session security is post-MVP.
 
 ## 2026-11-05 — Major Is Free Text with Offline Suggestions
+*The R8 comparison is superseded on 2026-12-02 by "R8 Shows the Notice for Every Zero-Overlap Card"; major is now display-only.*
 * **Context:** A fixed majors list would need to cover every ASU program exactly and would block students whose major is missing.
 * **Decision:** Major is an open free-text field. The input offers suggestions from a hardcoded frontend array with no server lookup. R8 compares majors case-insensitively with surrounding whitespace trimmed.
 * **Rejection:** Rejected a fixed majors dropdown and rejected server-side suggestions drawn from existing profiles.
@@ -367,3 +368,51 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Rejection:** Rejected keeping the dashed placeholders.
 * **Consequence:** Before anything ships or is shown publicly, the illustrations must be the owner's own drawings or properly licensed art. The current stickers show characters from existing anime, which the public repo and Demo Night should not use without permission.
 
+
+## 2026-12-02 — Server-Computed `shared_blocks` for the Card Grid
+* **Context:** R14 marks the blocks the viewer shares, but `architecture.md` forbids the browser from computing overlap, and the deck payload carried only the candidate's own blocks.
+* **Decision:** Every card carries `shared_blocks`, 25 booleans that are `true` where both students are free, built per viewer at query time and never stored.
+* **Rejection:** Rejected sending the viewer's schedule so the browser can compare, which breaks the browser boundary.
+* **Consequence:** `data-model.md` fixes the cell order (index = day × 5 + block, Sunday first). Tickets 05 and 10, R14 and `architecture.md` updated.
+
+## 2026-12-02 — Student Card Route for "See their card"
+* **Context:** Swiped and matched profiles are excluded from the deck, so the deck route cannot supply the card behind "See their card" on Screen 4, least of all when it is reopened from Screen 5.
+* **Decision:** Add `GET /api/students/:id/card` (ticket 08). It answers only for the viewer's own id or a mutual match (two opposite `like` swipes) and answers 404 for every other id, unknown ones included. The match-details route follows the same rule. For the viewer's own card, `shared_blocks` is all `false`.
+* **Rejection:** Rejected reusing the deck route and rejected a card route open to any id.
+* **Consequence:** Contact details still come only through the R11 and R13 paths (N4). The Screen 2 Preview tab renders from the form's current values, so it works before the first save.
+
+## 2026-12-02 — Daily Cap Wins over Deck Exhausted
+* **Context:** R7 said a user with no candidates sees Deck Exhausted, not Daily Cap Reached, while N3 said a count of 15 shows Daily Cap Reached. Both can be true at once.
+* **Decision:** The cap is checked first. At 15 swipes on the current Asia/Amman date the student sees Daily Cap Reached even when no candidates remain; Deck Exhausted shows only under the cap.
+* **Rejection:** Rejected letting Deck Exhausted win.
+* **Consequence:** R7, N3, `data-model.md`, `architecture.md`, `screens.md`, `design.md` and ticket 05 (with a test) updated.
+
+## 2026-12-02 — WhatsApp Number Is `962` Plus Exactly 9 Digits
+* **Context:** `data-model.md` said `962` plus a 9-digit number, while R5 and ticket 11 said only "digits only".
+* **Decision:** One rule everywhere: the student types exactly 9 digits after the fixed +962, and the server stores `962` plus those 9 digits (12 digits, digits only).
+* **Rejection:** Rejected "digits only" with no length.
+* **Consequence:** R5, `architecture.md`, `design.md` (error wording), tickets 03 and 11 updated.
+
+## 2026-12-02 — Exact Postgres Column Types
+* **Context:** Ticket 02 asked for "every field and type", but `data-model.md` listed no types.
+* **Decision:** `data-model.md` gets a "Column types" section: `schedule_blocks` BOOLEAN[], `extra_photos` TEXT[], `prompts` JSONB, `interest_tags` TEXT[], timestamps TIMESTAMPTZ, and the swipe `direction` and unique pair constraints.
+* **Rejection:** Rejected writing `BOOLEAN[25]`: Postgres accepts the size but does not enforce it, so a CHECK on `cardinality(schedule_blocks) = 25` keeps the length instead.
+* **Consequence:** Ticket 02 can be checked pass or fail, including a row with 24 blocks being rejected.
+
+## 2026-12-02 — Buddies Badge Count Comes from the Server
+* **Context:** Ticket 06 shows a count badge on the Buddies tab, but the Buddies list is not built until ticket 09. There is also no Matches table; a Match is derived from two Swipes.
+* **Decision:** Every deck-route response, including the cap and exhausted signals, carries `buddy_count`, counted from `swipes`. The swipe route returns the updated count.
+* **Rejection:** Rejected a hard-coded 0 until ticket 09, and rejected counting matches in the browser.
+* **Consequence:** Tickets 05, 06, 07 and 09 updated; the tab bar shows the right number in every Screen 3 state.
+
+## 2026-12-02 — R8 Shows the Notice for Every Zero-Overlap Card
+* **Context:** R8 showed the zero-overlap notice only for profiles sharing a Major or Buddy Preference, and said nothing about zero-overlap profiles that share neither.
+* **Decision:** Every candidate with 0 overlapping blocks stays in the deck (sorted last) and shows "0 matching windows — schedules conflict", regardless of Major or Buddy Preference. Where buddy preferences are compared, `Both` counts as matching `Study` and `Hangout`.
+* **Rejection:** Rejected gating the notice on a shared Major or Buddy Preference.
+* **Consequence:** Major is display-only, so the case-insensitive major comparison is removed from R8, `data-model.md`, `rules.md` and ticket 05. The `Both` definition stays in R8 for any future comparison, but nothing in the MVP uses it. Tickets 03, 05 and 06 updated.
+
+## 2026-12-02 — Pre-Build Docs Audit Fixes
+* **Context:** A cross-file audit before ticket 01 found stray phrases and rule mismatches.
+* **Decision:** `plan.md` now says N1–N9. The old sign-in-gateway wording is replaced and `04-sign-in-gateway.md` is renamed `04-sign-up-and-log-in.md`. R14 is added to Screen 2's "Serves" list in `design.md`. `README.md` says Applied Science Private University. `workflow.md` branch examples match the tickets. `rules.md` allows the server entry file, `/server/helpers/` (the scrypt password helper), several routes per screen file (deck, photo and swipe) and every test a ticket lists. Ticket 11 gains Done-when lines for the 25-block grid, the `MM-DD` birthday, the 16 MBTI types and the `gender_preference` check. `data-model.md` now lists the 16 MBTI types and requires at least 16 random hex characters in `STU_`, `LOG_` and `SWP_` ids.
+* **Rejection:** Rejected leaving `rules.md` and the tickets disagreeing about route files and test scope.
+* **Consequence:** The password helper moves to ticket 03, because the demo seed needs it before ticket 04 exists.

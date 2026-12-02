@@ -23,22 +23,22 @@
   * Optional inputs: up to 2 more extra photos (3 extras in total), up to 2 more prompt answers (3 in total), MBTI, Birthday (month and day only), 0–8 interest tags from `interests.md`, Favourite ASU spot, Instagram, Discord and X handles.
   * Screen 2 has Edit and Preview tabs; Preview shows the student's own card exactly as the deck shows it, without Pass or Connect.
   * Prompts are chosen from the 20 in `prompts.md`; each prompt may be used once per profile, and each answer is at most 150 characters.
-  * The WhatsApp number is entered after a fixed +962 and stored as digits only (e.g., `962791234567`).
+  * The WhatsApp number is entered after a fixed +962: the student types exactly 9 digits, and it is stored as digits only, `962` plus those 9 digits, 12 digits in total (e.g., `962791234567`).
   * Interest tags must be in `interests.md`, with no repeats and at most 8.
   * Photos follow R3.
-* **Done when:** The profile saves if and only if all 11 required inputs are present, the WhatsApp number is digits only, every prompt answer is 150 characters or fewer, and there are at most 8 interest tags, all from `interests.md`; a save attempt failing any condition is rejected.
+* **Done when:** The profile saves if and only if all 11 required inputs are present, the WhatsApp number is `962` plus exactly 9 digits (12 digits, digits only), every prompt answer is 150 characters or fewer, and there are at most 8 interest tags, all from `interests.md`; a save attempt failing any condition is rejected.
 
 ### R6 — 5×5 Timetable Schedule Grid (Screen 2)
 * **Specification:** Students set availability by toggling a 5×5 grid: 5 daily blocks (8:30–10:00, 10:00–11:30, 11:30–1:00, 1:00–2:30, 2:30–4:00) across 5 campus days (Sunday through Thursday).
 * **Done when:** The saved selections map to a 25-element boolean schedule array in the data layer, with each element matching its grid cell.
 
 ### R7 — Deck Selection & Hierarchical Sorting (Screen 3)
-* **Specification:** When building the daily deck, the backend excludes the user's own profile, every profile the user has already swiped, and every profile ruled out by the R15 gender filter. It sorts the remaining candidates primarily by number of overlapping timetable blocks with the user (descending), calculated at query time, and secondarily by a random tie-breaker. When no candidates remain, Screen 3 shows the Deck Exhausted state.
-* **Done when:** For a test dataset with a known highest-overlap profile, the query returns that profile at index 0 on every run; the user's own profile, already-swiped profiles and gender-filtered profiles never appear; and a user with no remaining candidates sees the Deck Exhausted state, not the Daily Cap Reached screen.
+* **Specification:** When building the daily deck, the backend excludes the user's own profile, every profile the user has already swiped, and every profile ruled out by the R15 gender filter. It sorts the remaining candidates primarily by number of overlapping timetable blocks with the user (descending), calculated at query time, and secondarily by a random tie-breaker. The N3 daily cap is checked first: when the cap is reached, Screen 3 shows Daily Cap Reached even if no candidates remain; under the cap, when no candidates remain, Screen 3 shows the Deck Exhausted state.
+* **Done when:** For a test dataset with a known highest-overlap profile, the query returns that profile at index 0 on every run; the user's own profile, already-swiped profiles and gender-filtered profiles never appear; a user under the cap with no remaining candidates sees the Deck Exhausted state, and a user at the cap sees Daily Cap Reached even when no candidates remain.
 
 ### R8 — Zero-Overlap Card Treatment (Screen 3)
-* **Specification:** Profiles that share the user's Major or Buddy Preference but have 0 overlapping schedule blocks remain in the deck. They display the notice: "0 Overlapping Windows — Schedules conflict, but you share a major or buddy preference!" Major string validations must execute via case-insensitive, whitespace-trimmed comparison filters.
-* **Done when:** A zero-overlap profile with a shared Major or Buddy Preference renders in the swipe deck with the notice visible.
+* **Specification:** Every candidate who passes the R7 exclusions stays in the deck, including candidates with 0 overlapping schedule blocks, who sort after everyone with an overlap. A card with 0 overlapping blocks shows the notice "0 matching windows — schedules conflict" in place of the Overlap Score pill, regardless of Major or Buddy Preference. Wherever buddy preferences are compared, `Both` counts as matching both `Study` and `Hangout`; the notice itself never depends on that comparison.
+* **Done when:** A candidate with 0 overlapping blocks renders in the swipe deck with the notice visible, whether or not they share the user's Major or Buddy Preference, and a candidate with 1 or more overlapping blocks never shows it.
 
 ### R9 — Card Top Contents (Screen 3)
 * **Specification:** The top of the swipe card (what shows before scrolling) displays: main photo, First Name and Last Name, Overlap Score pill (or the R8 notice), Buddy Preference, Major · Academic Year, and the R10 birthday tag when it applies. Gender is never displayed on any card.
@@ -61,7 +61,7 @@
 * **Done when:** After a mutual match, reopening Screen 5 lists that buddy with a working WhatsApp button, and the list survives a page reload and a new sign-in.
 
 ### R14 — Scrollable Profile Card (Screen 3)
-* **Specification:** Each card scrolls vertically inside itself; there is no flip. Below the R9 top section comes a zig-zag of the 3 extra-photo places and the 3 prompt places (photo 1 left / prompt 1 right, prompt 2 left / photo 2 in a circle right, photo 3 left / prompt 3 right), with a `#EFE9E0` block wherever a photo or prompt is missing. Then the interest tags, the MBTI pill and the Favourite ASU spot pill, then a read-only 5×5 grid of the student's free blocks, marking the blocks the viewer shares. Pass and Connect stay visible over the card while it scrolls. The Screen 2 Preview tab and the Screen 4 "See their card" view use the same card.
+* **Specification:** Each card scrolls vertically inside itself; there is no flip. Below the R9 top section comes a zig-zag of the 3 extra-photo places and the 3 prompt places (photo 1 left / prompt 1 right, prompt 2 left / photo 2 in a circle right, photo 3 left / prompt 3 right), with a `#EFE9E0` block wherever a photo or prompt is missing. Then the interest tags, the MBTI pill and the Favourite ASU spot pill, then a read-only 5×5 grid of the student's free blocks, marking the blocks the viewer shares, exactly as the server's `shared_blocks` array says (the browser compares nothing). Pass and Connect stay visible over the card while it scrolls. The Screen 2 Preview tab and the Screen 4 "See their card" view use the same card.
 * **Done when:** Scrolling a card shows every listed section in order with no contact details; a profile with 1 extra photo and 1 prompt keeps all three zig-zag rows with placeholders; and Pass and Connect work at any scroll position.
 
 ### R15 — Same-Gender Default Filter (Screens 2 & 3)
@@ -80,7 +80,7 @@
 
 ### N3 — Never Serve More Than 15 Cards per Day
 * **Specification:** Each swipe, left or right, writes a record to `daily_view_logs` (user_id, viewed_profile_id, viewed_at) at the moment of the swipe. Timestamps are stored in UTC. Before serving cards, the backend counts the user's records whose `viewed_at`, converted to Asia/Amman, falls on the current calendar date. If the count is greater than or equal to 15, card retrieval is blocked.
-* **Done when:** At a count of 15, the app returns an empty stack and displays the "Daily Cap Reached" screen; on the next Asia/Amman calendar date, the same user receives cards again with no separate reset job.
+* **Done when:** At a count of 15, the app returns an empty stack and displays the "Daily Cap Reached" screen, even when no unswiped candidates remain; on the next Asia/Amman calendar date, the same user receives cards again with no separate reset job.
 
 ### N4 — Never Expose Contact Details Before a Mutual Match
 * **Specification:** WhatsApp numbers and Instagram, Discord and X handles are withheld at the database layer from every response that serves the swipe deck cards, and are released only for mutual matches through the R11 modal and the R13 Buddies screen. (Names are not contact details; first and last names show on every card.)

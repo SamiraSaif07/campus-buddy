@@ -88,7 +88,7 @@ No Student row is created on this screen. After sign-up, the email and the passw
 
 ## Screen 2 — The 'Me' Profile
 
-**Serves:** R3, R5, R6, R15, N5, N6, N8
+**Serves:** R3, R5, R6, R14, R15, N5, N6, N8
 
 **Header:** the logo, the title ("Set up your profile" the first time, "My profile" after), and a coral **Save** button top-right (charcoal label). Under it, **Edit | Preview** tabs; the active tab has a charcoal bold label and a coral underline.
 
@@ -116,7 +116,7 @@ Empty frames, blank fields, gender preference hidden until Gender is chosen, thr
 
 **Error state**
 * Not an image, or still over 100 KB after shrinking (R3): banner "That file isn't a photo. Pick a JPG, PNG or WebP image." and the frame is outlined in red.
-* Missing required item (R5): each problem is outlined with one line, e.g. "Add a second photo. Two photos are required.", "Answer at least one prompt", "Use digits only, e.g. 791234567"; the page scrolls to the first.
+* Missing required item (R5): each problem is outlined with one line, e.g. "Add a second photo. Two photos are required.", "Answer at least one prompt", "Enter the 9 digits after +962, e.g. 791234567"; the page scrolls to the first.
 * Prompt answer over 150 characters: the counter turns coral-text at 150 and typing stops.
 * Network failure on save: banner "Couldn't save your profile. Your changes are still here." with **Retry**.
 
@@ -132,15 +132,15 @@ Lina Haddad, Female, Only Girls, birthday 03-14, INFJ; Computer Science, Second 
 2. **One card at a time** (white, rounded), which **scrolls vertically inside itself** (R14). There is no flip.
    * **Top:** the main photo; **First Last** name in large charcoal text, with the "🍰 B-DAY TODAY!!" tag on the photo when it applies (R10); the Overlap Score pill ("3 matching windows", or the R8 notice); the buddy preference pill; Major · Academic year.
    * **Middle, a zig-zag of photos and prompts:** row 1, extra photo 1 (rounded square) left and prompt 1 right; row 2, prompt 2 left and extra photo 2 (circle) right; row 3, extra photo 3 (rounded square) left and prompt 3 right. A missing photo or prompt shows a plain `#EFE9E0` block so the zig-zag stays balanced.
-   * **Bottom:** "Into" with the interest tags (up to 8 emoji pills), the MBTI pill and the Favourite ASU spot pill; then "When Rania is free to meet": a read-only 5×5 grid with free blocks in sage and a ✓ where the viewer is free too, with a small legend.
+   * **Bottom:** "Into" with the interest tags (up to 8 emoji pills), the MBTI pill and the Favourite ASU spot pill; then "When Rania is free to meet": a read-only 5×5 grid with free blocks in sage and a ✓ where the viewer is free too (from the card's `shared_blocks`), with a small legend.
    * Scrolled down, a slim sticky strip keeps the name visible at the top of the card.
 3. **Pass** (white, look-away face) and **Connect** (coral, happy face) float over the bottom of the card while it scrolls. Swiping the card left or right does the same.
 
 Never on any card: WhatsApp, Instagram, Discord or X (N4), birthday date or age (N5), or gender (R9).
 
 **Empty state**
-* **Deck Exhausted** (R7): the card area shows a doodle space and "You've seen everyone for now. New students join all the time — check back later." The Buddies tab still works.
-* **Daily Cap Reached** (N3): "That's your 15 for today. Come back tomorrow for a fresh deck." The Buddies tab still works.
+* **Deck Exhausted** (R7, only when the daily cap is not reached): the card area shows a doodle space and "You've seen everyone for now. New students join all the time — check back later." The Buddies tab still works.
+* **Daily Cap Reached** (N3, checked first: it wins even when no candidates remain): "That's your 15 for today. Come back tomorrow for a fresh deck." The Buddies tab still works.
 * **A card with 1 extra photo and 1 prompt:** the zig-zag keeps its three rows, with `#EFE9E0` blocks in the empty places.
 
 **Loading state**
@@ -160,7 +160,7 @@ Every example below is what Lina (Only Girls) sees, so every card and buddy is a
 * Top: Rania Odeh, 🍰 B-DAY TODAY!!, "3 matching windows", Study, Computer Science · Second Year. Buddies badge shows 2.
 * Zig-zag: three extra photos. Prompt 1 "Outside of class, you'll find me…" → "At the gym or losing at FIFA to my roommate."; prompt 2 empty (placeholder); prompt 3 "A study habit I swear by is…" → "Pomodoro and a good playlist."
 * Bottom: 💻 Coding, 📝 Study groups, 🎮 Gaming fan, ⚽ Football, 💪 Gym lover; INTP; Favourite ASU spot "Main Library"; free-blocks grid with ✓ on the 3 blocks Lina shares.
-* R8 example: Dana, Software Engineering, Third Year, Study, with the zero-overlap notice in place of the badge.
+* R8 example: Dana, Software Engineering, Third Year, Study, with the notice "0 matching windows — schedules conflict" in place of the pill.
 
 ## Screen 4 — The 'Match Revealed' Modal
 

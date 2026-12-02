@@ -6,15 +6,15 @@ Thirteen tickets, numbered in build order. Each one assumes the ones before it e
 
 1. **01 Project skeleton:** the server runs, the database connects, tests run.
 2. **02 Database tables:** the three tables from `data-model.md`.
-3. **03 Demo seed:** 20 profiles, including `202400000@students.asu.edu.jo`, and the pre-liked swipes.
+3. **03 Demo seed:** 20 profiles, including `202400000@students.asu.edu.jo`, and the pre-liked swipes; it also creates the `crypto.scrypt` password helper that ticket 04 reuses.
 
 ## The spine (one path all the way through)
 
-4. **04 Sign-in gateway:** sign in as the demo account.
-5. **05 Deck query:** the sorted, gender-filtered deck, with the cap and exhausted signals.
+4. **04 Sign-up and log-in:** sign up with the code, or log in as the demo account.
+5. **05 Deck query:** the sorted, gender-filtered deck with `shared_blocks` and `buddy_count`, and the cap (checked first) and exhausted signals.
 6. **06 Swipe card screen:** see the top of each card, with Pass and Connect.
 7. **07 Swipe recording:** swipe, count toward the cap, no duplicates.
-8. **08 Match revealed modal:** a mutual like opens Screen 4.
+8. **08 Match revealed modal:** a mutual like opens Screen 4; also the student card route behind "See their card".
 
 After ticket 08, the demo works end to end with seeded data: sign in, swipe, match, open WhatsApp.
 

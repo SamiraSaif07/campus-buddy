@@ -6,7 +6,7 @@ A mobile-first web app that helps shy and first-year students at Applied Science
 | :--- | :--- | :--- |
 | Start here | `brief.md` | What we are building, for whom, and why |
 | Then | `research.md` | What already exists, and why ours |
-| | `requirements.md` | What it must do and never do (R1–R15, N1–N8) |
+| | `requirements.md` | What it must do and never do (R1–R15, N1–N9) |
 | | `screens.md` | Where each requirement happens (5 screens) |
 | | `design.md` | What each screen looks like, in all four states, and the visual system |
 | | `prompts.md` | The 20 prompts students answer |
