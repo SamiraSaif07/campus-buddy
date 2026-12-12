@@ -2,10 +2,207 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F7F3EE">
   <title>Campus Buddy</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
 </head>
 <body>
-  <h1>Campus Buddy</h1>
+  <!-- Drawn once and reused with <use>, so every logo and icon stays identical. -->
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 64 44">
+      <circle cx="22" cy="22" r="19" fill="#E57C5A"/>
+      <circle cx="42" cy="22" r="19" fill="#BCE0D3" fill-opacity="0.92"/>
+      <path d="M15 25q5 5 10 0M37 25q5 5 10 0" fill="none" stroke="#1E1E1E" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="17" cy="18" r="1.8" fill="#1E1E1E"/><circle cx="24" cy="18" r="1.8" fill="#1E1E1E"/>
+      <circle cx="39" cy="18" r="1.8" fill="#1E1E1E"/><circle cx="46" cy="18" r="1.8" fill="#1E1E1E"/>
+    </symbol>
+    <symbol id="face-away" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="2.6"/>
+      <circle cx="11.5" cy="17" r="2" fill="currentColor"/><circle cx="19" cy="17" r="2" fill="currentColor"/>
+      <path d="M11 27h8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="face-happy" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="2.6"/>
+      <circle cx="14" cy="16.5" r="2" fill="currentColor"/><circle cx="26" cy="16.5" r="2" fill="currentColor"/>
+      <path d="M12.5 23q7.5 7 15 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-me" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-deck" viewBox="0 0 24 24">
+      <rect x="6" y="3" width="12" height="17" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M3 7v11M21 7v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-buddies" viewBox="0 0 24 24">
+      <circle cx="8.5" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="16" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M2.5 20c.7-3.5 3-5 6-5s5.3 1.5 6 5M14 15.2c3.4-.6 6.7.9 7.5 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-back" viewBox="0 0 24 24">
+      <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24">
+      <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
+    <symbol id="icon-tick" viewBox="0 0 24 24">
+      <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <!-- Screen 1: welcome view -->
+    <section class="view view-welcome" data-view="welcome" hidden>
+      <svg class="logo logo-large" role="img" aria-label="Campus Buddy logo"><use href="#logo"/></svg>
+      <h1 class="brand-name">Campus Buddy</h1>
+      <p class="tagline">Find a study or hangout buddy at ASU.</p>
+      <p class="pledge">Strictly for platonic study buddies and campus friends at ASU.</p>
+      <div class="stack">
+        <button type="button" class="button button-primary" data-go="sign-up">Sign up with university email</button>
+        <button type="button" class="button button-outline" data-go="log-in">Log in</button>
+      </div>
+      <p class="small-print">ASU students only · @students.asu.edu.jo</p>
+    </section>
+
+    <!-- Screen 1: sign-up view -->
+    <section class="view view-form" data-view="sign-up" hidden>
+      <button type="button" class="back-button" data-go="welcome" aria-label="Back"><svg><use href="#icon-back"/></svg></button>
+      <h1 class="heading">Sign up with your university email</h1>
+      <p class="lead">We use it to check you're an ASU student. Nobody else sees it.</p>
+      <form class="form" id="sign-up-form" novalidate>
+        <label class="field">
+          <span class="field-label">University email</span>
+          <input class="input" type="email" name="email" inputmode="email" autocomplete="username"
+                 placeholder="202XXXXXX@students.asu.edu.jo" required>
+        </label>
+        <div class="field">
+          <label class="field-label" for="sign-up-password">Create a Campus Buddy password</label>
+          <div class="password-wrap">
+            <input class="input" id="sign-up-password" type="password" name="password" autocomplete="new-password" required>
+            <button type="button" class="eye-button" aria-label="Show password" aria-pressed="false"><svg><use href="#icon-eye"/></svg></button>
+          </div>
+          <p class="field-error" data-error-for="password" hidden></p>
+          <p class="field-hint">Your Campus Buddy password, not your ASU portal password.</p>
+        </div>
+        <p class="pledge">Strictly for platonic study buddies and campus friends at ASU.</p>
+        <div class="banner" role="alert" hidden></div>
+        <button type="submit" class="button button-primary" disabled>Continue</button>
+      </form>
+    </section>
+
+    <!-- Screen 1: code view -->
+    <section class="view view-form" data-view="code" hidden>
+      <button type="button" class="back-button" data-go="sign-up" aria-label="Back"><svg><use href="#icon-back"/></svg></button>
+      <span class="round-icon round-icon-sage"><svg><use href="#icon-lock"/></svg></span>
+      <h1 class="heading">Enter your 6-digit campus code</h1>
+      <p class="lead">Signing up as <strong data-sign-up-email></strong> <button type="button" class="link-button" data-go="sign-up">Change email</button></p>
+      <form class="form" id="code-form" novalidate>
+        <!-- One real input under the six boxes, so pasting and screen readers work. -->
+        <div class="code-boxes">
+          <input class="code-input" type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="6" aria-label="6-digit campus code">
+          <div class="code-box-row" aria-hidden="true">
+            <span class="code-box"></span><span class="code-box"></span><span class="code-box"></span>
+            <span class="code-box"></span><span class="code-box"></span><span class="code-box"></span>
+          </div>
+        </div>
+        <p class="note-dashed">Demo version: use the code from the Campus Buddy team.</p>
+        <div class="banner" role="alert" hidden></div>
+        <p class="note-sage" data-resend-note hidden>Demo version: the code does not change. Ask the Campus Buddy team for it.</p>
+        <button type="submit" class="button button-primary" disabled>Verify</button>
+        <p class="center-line" data-resend-line>No code yet? <button type="button" class="link-button" data-resend>Resend code</button></p>
+      </form>
+    </section>
+
+    <!-- Screen 1: verified view -->
+    <section class="view view-centered" data-view="verified" hidden>
+      <span class="round-icon round-icon-sage round-icon-large"><svg><use href="#icon-tick"/></svg></span>
+      <h1 class="heading">Verified</h1>
+      <p class="lead">You're in, ASUer. Let's set up your profile.</p>
+      <button type="button" class="button button-primary" data-go="setup-placeholder">Set up my profile</button>
+    </section>
+
+    <!-- Screen 1: log-in view -->
+    <section class="view view-form" data-view="log-in" hidden>
+      <button type="button" class="back-button" data-go="welcome" aria-label="Back"><svg><use href="#icon-back"/></svg></button>
+      <h1 class="heading">Welcome back, ASUer</h1>
+      <p class="lead">Log in with your university email and your Campus Buddy password.</p>
+      <form class="form" id="log-in-form" novalidate>
+        <label class="field">
+          <span class="field-label">University email</span>
+          <input class="input" type="email" name="email" inputmode="email" autocomplete="username"
+                 placeholder="202XXXXXX@students.asu.edu.jo" required>
+        </label>
+        <div class="field">
+          <label class="field-label" for="log-in-password">Campus Buddy password</label>
+          <div class="password-wrap">
+            <input class="input" id="log-in-password" type="password" name="password" autocomplete="current-password" required>
+            <button type="button" class="eye-button" aria-label="Show password" aria-pressed="false"><svg><use href="#icon-eye"/></svg></button>
+          </div>
+        </div>
+        <div class="banner" role="alert" hidden></div>
+        <button type="submit" class="button button-primary" disabled>Log in</button>
+        <p class="center-line">New here? <button type="button" class="link-button" data-go="sign-up">Sign up</button></p>
+      </form>
+    </section>
+
+    <!-- Screen 2 stand-in for first-time setup until ticket 11 (Phase 4). No tab bar: no account exists yet. -->
+    <section class="view view-centered" data-view="setup-placeholder" hidden>
+      <svg class="logo" aria-hidden="true"><use href="#logo"/></svg>
+      <h1 class="heading">Set up your profile</h1>
+      <p class="lead">Profile setup arrives in Phase 4 (ticket 11). Until then, log in with the demo account to try the deck.</p>
+      <button type="button" class="button button-outline" data-go="log-in">Go to log in</button>
+    </section>
+
+    <!-- Screens with the tab bar: Me (stand-in), Deck, Buddies (stand-in) -->
+    <div class="shell" data-view="shell" hidden>
+      <header class="app-header">
+        <svg class="logo logo-small" aria-hidden="true"><use href="#logo"/></svg>
+        <span class="app-title" data-shell-title>Campus Buddy</span>
+      </header>
+
+      <main class="shell-main">
+        <!-- Screen 3 -->
+        <section class="deck" data-tab-panel="deck" aria-label="Swipe deck">
+          <div class="deck-stage" data-deck-stage></div>
+          <div class="banner banner-floating" role="alert" data-swipe-banner hidden></div>
+          <div class="swipe-controls" data-swipe-controls hidden>
+            <button type="button" class="swipe-button swipe-pass" data-swipe="pass" aria-label="Pass">
+              <svg><use href="#face-away"/></svg><span>Pass</span>
+            </button>
+            <button type="button" class="swipe-button swipe-connect" data-swipe="like" aria-label="Connect">
+              <svg><use href="#face-happy"/></svg><span>Connect</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Stand-ins until tickets 11 (Me) and 09 (Buddies) -->
+        <section class="placeholder-panel" data-tab-panel="me" hidden>
+          <h1 class="heading">My profile</h1>
+          <p class="lead">The profile editor arrives in Phase 4 (ticket 11).</p>
+        </section>
+        <section class="placeholder-panel" data-tab-panel="buddies" hidden>
+          <h1 class="heading">Your buddies</h1>
+          <p class="lead">The Buddies list arrives in Phase 3 (ticket 09).</p>
+        </section>
+      </main>
+
+      <nav class="tab-bar" aria-label="Main">
+        <button type="button" class="tab" data-tab="me"><svg><use href="#icon-me"/></svg><span>Me</span></button>
+        <button type="button" class="tab" data-tab="deck"><svg><use href="#icon-deck"/></svg><span>Deck</span></button>
+        <button type="button" class="tab" data-tab="buddies">
+          <span class="tab-icon-wrap"><svg><use href="#icon-buddies"/></svg><span class="badge" data-buddy-badge>0</span></span>
+          <span>Buddies</span>
+        </button>
+      </nav>
+    </div>
+  </div>
 </body>
 </html>

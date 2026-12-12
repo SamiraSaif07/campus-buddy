@@ -3,6 +3,8 @@ import 'dotenv/config';
 import path from 'node:path';
 import express from 'express';
 import pool from './db/pool.js';
+import deckRoutes from './routes/deck.js';
+import signUpAndLogInRoutes from './routes/sign-up-and-log-in.js';
 
 const app = express();
 // Render assigns the port through PORT; 3000 is only the local fallback.
@@ -10,6 +12,28 @@ const port = process.env.PORT || 3000;
 
 // Resolved from this file so the server works no matter which folder it is started from.
 app.use(express.static(path.join(import.meta.dirname, '..', 'public')));
+app.use(express.json());
+
+app.use(signUpAndLogInRoutes);
+app.use(deckRoutes);
+
+// Unknown API paths answer in JSON like every other API response, not with an HTML page.
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'not_found', message: 'No such API route.' });
+});
+
+// Express 5 sends errors from express.json (such as a malformed body) here; without this they become HTML.
+app.use((error, req, res, next) => {
+  console.error('Request failed:', error.message || error.code);
+  if (res.headersSent) {
+    return next(error);
+  }
+  const status = error.status && error.status < 500 ? error.status : 500;
+  return res.status(status).json({
+    error: status === 500 ? 'server_error' : 'bad_request',
+    message: "Can't reach Campus Buddy right now. Check your connection and try again.",
+  });
+});
 
 const startServer = async () => {
   try {
