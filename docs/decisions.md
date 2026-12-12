@@ -416,3 +416,27 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Decision:** `plan.md` now says N1–N9. The old sign-in-gateway wording is replaced and `04-sign-in-gateway.md` is renamed `04-sign-up-and-log-in.md`. R14 is added to Screen 2's "Serves" list in `design.md`. `README.md` says Applied Science Private University. `workflow.md` branch examples match the tickets. `rules.md` allows the server entry file, `/server/helpers/` (the scrypt password helper), several routes per screen file (deck, photo and swipe) and every test a ticket lists. Ticket 11 gains Done-when lines for the 25-block grid, the `MM-DD` birthday, the 16 MBTI types and the `gender_preference` check. `data-model.md` now lists the 16 MBTI types and requires at least 16 random hex characters in `STU_`, `LOG_` and `SWP_` ids.
 * **Rejection:** Rejected leaving `rules.md` and the tickets disagreeing about route files and test scope.
 * **Consequence:** The password helper moves to ticket 03, because the demo seed needs it before ticket 04 exists.
+
+## 2026-12-12 — Plus Jakarta Sans as the App Typeface
+* **Context:** `design.md` named no typeface, so Phase 2 shipped with the phone's system font. The Figma mockups use Plus Jakarta Sans, and the built screens did not match them.
+* **Decision:** Load Plus Jakarta Sans (weights 400, 500, 600 and 700 only) from Google Fonts in `/public/index.html` and set it in `/public/styles.css`, with the system sans-serif stack as the fallback. Text that was set heavier than 700 now uses 700.
+* **Rejection:** Rejected keeping the system font, and rejected loading more weights or a second family.
+* **Consequence:** `design.md` (Typography) and `stack.md` record the font. The app makes one request to Google Fonts on first load; if it fails, the fallback stack shows and nothing breaks.
+
+## 2026-12-12 — "Both" Reads "Study & Hangout" on Cards
+* **Context:** The card showed the stored buddy preference, so a viewer saw a pill reading just "Both", which says nothing on its own.
+* **Decision:** `Both` stays the stored value in Postgres and the label on the Screen 2 "Looking for a buddy to…" selector. On every card (Screen 3 deck card, Screen 2 Preview and Screen 4 "See their card") a stored `Both` is shown as "Study & Hangout". `Study` and `Hangout` show as stored.
+* **Rejection:** Rejected storing "Study & Hangout" (it would change `data-model.md`, the seed and the R8 definition of `Both`), and rejected renaming the selector button.
+* **Consequence:** `data-model.md` is unchanged. `design.md` records the card label, and the one card component in `/public/app.js` does the relabelling, so all three places stay in step.
+
+## 2026-12-12 — Demo Night Reset Flag in the Seed Script (Ticket 14)
+* **Context:** The seed keeps the demo account's own swipes, so after one rehearsal its deck is exhausted and the pre-liked profiles can no longer produce a live match. The web app never deletes rows.
+* **Decision:** Keep "no rows are ever deleted" for the web application (`architecture.md`, `data-model.md`). Add a new ticket, 14, for a `--reset-demo` flag on `seed/seed.js` (`node --env-file=.env seed/seed.js --reset-demo`) that deletes only the `swipes` and `daily_view_logs` rows whose swiper or viewer is `202400000@students.asu.edu.jo`, then re-inserts the seed's pre-liked swipes aimed at it.
+* **Rejection:** Rejected a reset route or button inside the app, rejected re-seeding a fresh demo account, and rejected deleting other students' rows.
+* **Consequence:** The only deletion anywhere lives in a command run by hand from a terminal, scoped to one account. Ticket 14 joins Phase 4 in `tickets/README.md`.
+
+## 2026-12-12 — One Branch and One Pull Request per Phase
+* **Context:** `workflow.md` said one branch and one pull request per ticket, while the Session 7 plan groups the build into phases of 2 to 4 tickets, one phase per chat. Phase 2 was built on one branch and merged as one PR.
+* **Decision:** Each phase is built on one `feature/phase-N-<slug>` branch from `main` (e.g. `feature/phase-3-matches-and-card`), with one commit per ticket or layer, and integrated through one Squash and Merge pull request into `main` after review, `node --test` and a click-through at 390 px.
+* **Rejection:** Rejected one branch and pull request per ticket.
+* **Consequence:** `workflow.md` and `tickets/README.md` ("When is a phase done") are updated. `main` gets one squashed commit per phase; the per-ticket commits stay readable in the pull request. Stale wording in `README.md` ("Applied Science University", Week 5) and `progress.md` is brought up to date at the same time.

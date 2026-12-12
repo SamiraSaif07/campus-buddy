@@ -16,9 +16,13 @@ Five screens, mobile-first. Every field named below exists in `data-model.md`. E
 | Surfaces | White `#FFFFFF` | Cards, inputs, list rows, modal sheet |
 | Primary accent | Terracotta Coral `#E57C5A` | Connect, Save, Continue, Verify, active tab, badges, progress bar, "Main photo" badge, the logo's coral circle |
 | WhatsApp | Deep Sage `#3E8E76` | Every Open WhatsApp button and WhatsApp icon button (Screens 4 and 5) |
-| Secondary accent | Sage Mint `#BCE0D3` (pills) and `#4BA38A` (icons) | Overlap Score pill, Favourite ASU spot pill, picked interest pills, free cells in the grids, verified tick, "Study" pill |
+| Secondary accent | Sage Mint `#BCE0D3` (pills) and `#4BA38A` (icons) | Overlap Score pill (with a clock icon), Favourite ASU spot pill, picked interest pills, free cells in the grids, verified tick. The card's buddy preference pill uses the lighter mint `#E8F3EE` (Figma, Screen 3). |
 | Text | Charcoal `#1E1E1E` | All body text and headings |
 | Placeholder | Warm neutral `#EFE9E0` | Empty photo or prompt places in the card's zig-zag, loading placeholders |
+
+**Typography** (decided 2026-12-12)
+* **Plus Jakarta Sans**, loaded from Google Fonts in `/public/index.html` with weights 400, 500, 600 and 700 only, and set in `/public/styles.css` with the system sans-serif stack as the fallback (`system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`).
+* Body text 400; secondary labels 500; buttons, pills and field labels 600–700; headings and names 700. Nothing is set heavier than 700.
 
 **Contrast rules** (checked against WCAG AA)
 * Charcoal on cream (15:1), white (17:1) or sage pills (11.7:1): fine for all text.
@@ -104,7 +108,7 @@ No Student row is created on this screen. After sign-up, the email and the passw
 
 **Interests picker** (full screen): close ×, "Your interests" and a "5/8" counter; a spot illustration; "Pick up to 8. They help you find your kind of people."; "Your picks"; then the five categories from `interests.md` as pills with + (picked pills turn sage with ✓). At 8 picks the rest dim and a note says "That's 8! Remove one to pick another." A coral **Done** returns to the Edit tab.
 
-**Preview tab:** the student's own card exactly as others see it in the deck (Screen 3 layout), scrollable, with no Pass or Connect buttons. The overlap pill reads "Matching windows show here", since overlap depends on who is looking.
+**Preview tab:** the student's own card exactly as others see it in the deck (Screen 3 layout), scrollable, with no Pass or Connect buttons. A buddy preference of `Both` shows as "Study & Hangout" here, as on every card; the selector in the Edit tab keeps the label **Both**. The overlap pill reads "Matching windows show here", since overlap depends on who is looking.
 
 **Empty state** (new student)
 Empty frames, blank fields, gender preference hidden until Gender is chosen, three dashed prompt boxes, three dashed interest boxes, empty grid ("0 free blocks selected"), progress "0 of 11 required things done", Save disabled. No tab bar.
@@ -130,11 +134,12 @@ Lina Haddad, Female, Only Girls, birthday 03-14, INFJ; Computer Science, Second 
 **Layout**
 1. **Header and tab bar:** the logo and "Campus Buddy" at the top; the tab bar at the bottom with Deck active (see Navigation).
 2. **One card at a time** (white, rounded), which **scrolls vertically inside itself** (R14). There is no flip.
-   * **Top:** the main photo; **First Last** name in large charcoal text, with the "🍰 B-DAY TODAY!!" tag on the photo when it applies (R10); the Overlap Score pill ("3 matching windows", or the R8 notice); the buddy preference pill; Major · Academic year.
+   * **Top:** the main photo; **First Last** name in large charcoal text, with the "🍰 B-DAY TODAY!!" tag on the photo when it applies (R10); the Overlap Score pill ("3 matching windows", or the R8 notice); the buddy preference pill (`Study` and `Hangout` read as stored; a stored `Both` reads **"Study & Hangout"**, decided 2026-12-12); Major · Academic year.
    * **Middle, a zig-zag of photos and prompts:** row 1, extra photo 1 (rounded square) left and prompt 1 right; row 2, prompt 2 left and extra photo 2 (circle) right; row 3, extra photo 3 (rounded square) left and prompt 3 right. A missing photo or prompt shows a plain `#EFE9E0` block so the zig-zag stays balanced.
    * **Bottom:** "Into" with the interest tags (up to 8 emoji pills), the MBTI pill and the Favourite ASU spot pill; then "When Rania is free to meet": a read-only 5×5 grid with free blocks in sage and a ✓ where the viewer is free too (from the card's `shared_blocks`), with a small legend.
-   * Scrolled down, a slim sticky strip keeps the name visible at the top of the card.
-3. **Pass** (white, look-away face) and **Connect** (coral, happy face) float over the bottom of the card while it scrolls. Swiping the card left or right does the same.
+   * The prompts sit straight on the white card (bold question, regular answer) with no box around them; an empty prompt is a short `#EFE9E0` rounded block.
+   * Scrolled down, a slim sticky strip keeps the student in view at the top of the card: a small circular photo, the bold full name and "· Major · Academic year" on one line.
+3. **Pass** (white, charcoal outline, look-away face) and **Connect** (coral, happy face) are icon-only circular buttons, about 66px, labelled for screen readers as "Pass" and "Connect". They float over the bottom of the card while it scrolls. Swiping the card left or right does the same.
 
 Never on any card: WhatsApp, Instagram, Discord or X (N4), birthday date or age (N5), or gender (R9).
 
@@ -168,13 +173,13 @@ Every example below is what Lina (Only Girls) sees, so every card and buddy is a
 
 **Layout** (full-screen modal over Screen 3 or Screen 5, on the plain cream background; no coloured backdrop)
 1. A circular white **✕ Close** button in the top-right corner.
-2. Heading in bold charcoal, never overlapping the photos: **"Buddy found!"** with "You both said yes. Say hi!" underneath. Opened from Screen 5, the heading is **"You & <first name>"** (e.g. "You & Huda").
+2. Heading in bold charcoal, centred, never overlapping the photos: **"Buddy found!"** with "You both said yes. Say hi!" underneath. Opened from Screen 5, the heading is **"You & <first name>"** (e.g. "You & Huda").
 3. **High-five hero:** the viewer's circular photo higher on the left (labelled "You") and the buddy's lower on the right (labelled with their first name), with a high-five illustration between them: two palms meeting in the centre with the wrists tilted outward into a V, one sage cuff and one coral cuff, and small motion lines. The illustration is an inline SVG drawn for the mockup; it can be swapped for the project owner's own drawing later without changing the layout.
-4. A white rounded sheet below with the buddy's **First and Last name** and **Major · Academic year**.
-5. Social rows, only if present: **Instagram** and **X** open the profile (`https://instagram.com/<handle>`, `https://x.com/<handle>`); **Discord** has a **Copy** button, because Discord has no public profile link that works from a username alone. Each row has its platform icon; in the build, use the official marks from each platform's brand kit (the mockups use the Discord mark from Simple Icons and generic Instagram and X icons).
-6. **Open WhatsApp**: full-width deep sage `#3E8E76` pill with a bold white label, opening `https://wa.me/<whatsapp_number>`.
-7. **See their card**: outlined pill; shows their full scrollable card (R14) inside the modal, with "Back" to return.
-8. **Continue matching** (from Screen 3) or **Back to Buddies** (from Screen 5) as a text link. ✕ does the same.
+4. A white rounded sheet below holds everything from here down: the buddy's **First and Last name** and **Major · Academic year**, centred.
+5. Social rows, only if present, each a cream `#F7F3EE` rounded row with the platform icon in a white circular badge, the platform name in muted text, the bold handle, and on the right a box-arrow icon (Instagram, X) or a **Copy** pill with a copy icon (Discord): **Instagram** and **X** open the profile (`https://instagram.com/<handle>`, `https://x.com/<handle>`); **Discord** has a **Copy** button, because Discord has no public profile link that works from a username alone. Each row has its platform icon; in the build, use the official marks from each platform's brand kit (the mockups use the Discord mark from Simple Icons and generic Instagram and X icons).
+6. **Open WhatsApp**: full-width deep sage `#3E8E76` pill with a WhatsApp icon and a bold white label, opening `https://wa.me/<whatsapp_number>`.
+7. **See their card**: outlined pill with a card icon; shows their full scrollable card (R14) inside the modal, with "Back" to return. It is the same card component, so a `Both` buddy preference reads "Study & Hangout".
+8. **Continue matching** (from Screen 3) or **Back to Buddies** (from Screen 5) as a bold underlined link at the bottom of the sheet. ✕ does the same.
 
 When the modal first opens from a new match, a one-time **confetti burst** (coral, sage and gold pieces) plays and fades out on its own (see Motion). Nothing decorative stays on the background. No message box, chat field or inbox (N1).
 
@@ -195,11 +200,12 @@ Details fail to load: "We couldn't load their details right now. Your match is s
 **Serves:** R13, R11, N4
 
 **Layout**
-1. Header: the logo and the title "Your buddies" with the count; the tab bar at the bottom with Buddies active.
+1. Header: the logo and the title "Your buddies" on the left, and the number of buddies as plain text flush right (no pill); the tab bar at the bottom with Buddies active.
 2. Scrollable list on cream, one white row per buddy, newest match first:
-   * Left: main photo thumbnail (circle), full name, and major under it.
+   * Left: main photo thumbnail (circle), full name on one line, and major under it.
    * Right: WhatsApp icon button (deep sage, white icon), Instagram, Discord and X icon buttons (charcoal outline), shown only if present.
    * Tapping anywhere outside the icon buttons opens Screen 4 for that buddy.
+3. Under the list, a muted caption: "Newest match first. Tap a buddy to see their match card."
 
 **Empty state**
 Doodle space and "No buddies yet. When someone you liked likes you back, they'll appear here." with a coral **Back to the deck** button.

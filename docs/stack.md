@@ -2,12 +2,13 @@
 
 ## 1. Core Tooling Manifest
 * Frontend Viewport: HTML5 / CSS3 / Vanilla JavaScript (Designed mobile-first, zero build-step compilation overhead); photos are shrunk in the browser with the built-in Canvas API
+* Typeface: Plus Jakarta Sans (weights 400, 500, 600, 700) from Google Fonts, linked in `/public/index.html`, with the system sans-serif stack as the fallback (decided 2026-12-12). It is the only outside resource the page loads.
 * Backend Runtime: Node.js with Express framework (Single-language script execution environment)
 * Database Layer: Managed PostgreSQL via Neon Free Plan (Compute sleeps after 5 minutes idle; data is safely kept persistently)
 * App Hosting Tier: Render Hobby Workspace (Static frontend asset hosting and server route management from a single instance)
 * Deployment: Render automatic repository deployment tracking is disabled. Production builds are triggered manually via Render incoming webhooks only when a Git release tag is verified.
 * Code Testing Runner: Node.js Built-In Test Runner (`node --test` executed locally for automated query string validation)
-* Core Utilities: `pg` library connection pool (native database driver), `dotenv` (local environment variables coordinator), Node's built-in `crypto.scrypt` for password hashing (no extra package), `canvas-confetti` (one small MIT-licensed browser script, saved in `/public/vendor/` and loaded with a plain `<script>` tag, no build step) for the one-time burst on Screen 4
+* Core Utilities: `pg` library connection pool (native database driver), `dotenv` (local environment variables coordinator), Node's built-in `crypto.scrypt` for password hashing (no extra package), `canvas-confetti` (one small ISC-licensed browser script, version 1.9.4, saved in `/public/vendor/` and loaded with a plain `<script>` tag, no build step) for the one-time burst on Screen 4
 * Workspace Sandbox: GitHub Repository, VS Code Editor, Claude Pro Extension Tutor
 
 ## 2. Documented Stack Rejections & Trade-offs

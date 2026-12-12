@@ -1,4 +1,6 @@
-// Fictional people for the demo only (N2). Phone numbers are placeholders, not contacts.
+// Fictional people for the demo only (N2). Phone numbers and social handles are placeholders, not contacts.
+// The handles end in .cb / _cb (Campus Buddy) so they are unlikely to be a real stranger's account.
+// Social handles are optional: profiles without them show Screen 4's "No extra socials" note.
 // freeBlocks lists the free cells of the 5x5 grid: index = day * 5 + block, Sunday first.
 export const demoEmail = '202400000@students.asu.edu.jo';
 
@@ -36,6 +38,8 @@ export const profiles = [
     genderPreference: 'Only Girls',
     favouriteSpot: 'IT Faculty Lab',
     whatsappNumber: '962700000002',
+    instagramHandle: 'lina.codes.cb',
+    discordHandle: 'lina.haddad',
     mainPhoto: '02-main.jpg',
     extraPhotos: ['02-extra-1.jpg', '02-extra-2.jpg'],
     prompts: [
@@ -79,6 +83,7 @@ export const profiles = [
     genderPreference: 'Both',
     favouriteSpot: '360 Square',
     whatsappNumber: '962700000004',
+    instagramHandle: 'tala.draws.cb',
     mainPhoto: '04-main.jpg',
     extraPhotos: ['04-extra-1.jpg', '04-extra-2.jpg'],
     prompts: [
@@ -100,6 +105,9 @@ export const profiles = [
     genderPreference: 'Only Girls',
     favouriteSpot: 'Deanship Courtyard',
     whatsappNumber: '962700000005',
+    instagramHandle: 'dana.qasem.cb',
+    discordHandle: 'dana.qasem',
+    xHandle: 'danaqasem_cb',
     mainPhoto: '05-main.jpg',
     extraPhotos: ['05-extra-1.jpg'],
     prompts: [
@@ -120,6 +128,8 @@ export const profiles = [
     genderPreference: 'Only Girls',
     favouriteSpot: 'Engineering Building Cafe',
     whatsappNumber: '962700000006',
+    instagramHandle: 'hala.shami.cb',
+    xHandle: 'halashami_cb',
     mainPhoto: '06-main.jpg',
     extraPhotos: ['06-extra-1.jpg', '06-extra-2.jpg', '06-extra-3.jpg'],
     prompts: [
@@ -142,6 +152,7 @@ export const profiles = [
     genderPreference: 'Both',
     favouriteSpot: 'Main Library',
     whatsappNumber: '962700000007',
+    discordHandle: 'noor.awad',
     mainPhoto: '07-main.jpg',
     extraPhotos: ['07-extra-1.jpg', '07-extra-2.jpg'],
     prompts: [
@@ -268,6 +279,8 @@ export const profiles = [
     genderPreference: 'Only Boys',
     favouriteSpot: 'IT Faculty Lab',
     whatsappNumber: '962700000013',
+    instagramHandle: 'omar.zaid.cb',
+    discordHandle: 'omarzaid',
     mainPhoto: '13-main.jpg',
     extraPhotos: ['13-extra-1.jpg', '13-extra-2.jpg'],
     prompts: [
