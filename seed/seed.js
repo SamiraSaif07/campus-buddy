@@ -45,6 +45,10 @@ function checkProfile(profile, questions, tags) {
   if (new Set(profile.interestTags).size !== profile.interestTags.length) fail('repeats an interest');
   if (!profile.interestTags.every((tag) => tags.has(tag))) fail('interest not in interests.md');
   if (profile.extraPhotos.length < 1 || profile.extraPhotos.length > 3) fail('needs 1 to 3 extra photos');
+  // Stored without "@" and spaces, so Screen 4 can build https://instagram.com/<handle> and https://x.com/<handle>.
+  for (const handle of [profile.instagramHandle, profile.discordHandle, profile.xHandle]) {
+    if (handle !== undefined && !/^[A-Za-z0-9._]{2,32}$/.test(handle)) fail(`bad social handle "${handle}"`);
+  }
   if (!profile.freeBlocks.every((cell) => Number.isInteger(cell) && cell >= 0 && cell < scheduleCells)) {
     fail('free block outside the grid');
   }
@@ -75,8 +79,8 @@ async function upsertStudent(client, student) {
     `INSERT INTO students (
        id, email, password_hash, first_name, last_name, major, academic_year, buddy_preference,
        gender, gender_preference, whatsapp_number, main_photo, extra_photos, prompts,
-       favourite_spot, interest_tags, schedule_blocks
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+       favourite_spot, interest_tags, schedule_blocks, instagram_handle, discord_handle, x_handle
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
      ON CONFLICT (email) DO UPDATE SET
        password_hash = EXCLUDED.password_hash,
        first_name = EXCLUDED.first_name,
@@ -92,7 +96,10 @@ async function upsertStudent(client, student) {
        prompts = EXCLUDED.prompts,
        favourite_spot = EXCLUDED.favourite_spot,
        interest_tags = EXCLUDED.interest_tags,
-       schedule_blocks = EXCLUDED.schedule_blocks
+       schedule_blocks = EXCLUDED.schedule_blocks,
+       instagram_handle = EXCLUDED.instagram_handle,
+       discord_handle = EXCLUDED.discord_handle,
+       x_handle = EXCLUDED.x_handle
      RETURNING id`,
     [
       createId('STU'), student.email, student.passwordHash, student.firstName, student.lastName,
@@ -101,6 +108,8 @@ async function upsertStudent(client, student) {
       // pg would send a JS array as a Postgres array, which a JSONB column rejects.
       student.extraPhotoData, JSON.stringify(student.prompts), student.favouriteSpot,
       student.interestTags, student.scheduleBlocks,
+      // A profile without a handle stores NULL, which Screen 4 and Screen 5 read as "not added".
+      student.instagramHandle ?? null, student.discordHandle ?? null, student.xHandle ?? null,
     ],
   );
   return result.rows[0].id;

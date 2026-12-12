@@ -15,7 +15,7 @@ A mobile-first web app that helps shy and first-year students at Applied Science
 | | `architecture.md` | The pieces, and what each may and may not do |
 | | `stack.md` | What we build with, and what we rejected |
 | | `rules.md` | How code is written |
-| | `tickets/` | The 13 build tickets, in order (start with `tickets/README.md`) |
+| | `tickets/` | The 14 build tickets, in order (start with `tickets/README.md`) |
 | Living | `decisions.md` | Every choice and every rejected option, dated |
 | | `progress.md` | Done, doing, next, blocked |
 | | `workflow.md` | Branches, commits, pull requests, environments |

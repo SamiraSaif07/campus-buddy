@@ -7,7 +7,7 @@
 
 ## 2. Branching Strategy
 * `main`: Always deployable, stable, and running. Never commit code directly to `main`. *Exception:* Setting up the initial repository structure, updating the top-level project `README.md`, or patching immediate text layout bugs in `/docs` markdown files is allowed directly on `main`.
-* `feature/*`: One branch per structural feature milestone (e.g., `feature/01-project-skeleton`, `feature/02-database-tables`). 
+* `feature/*`: One branch per build phase (decided 2026-12-12), named `feature/phase-N-<slug>` (e.g., `feature/phase-2-main-path`, `feature/phase-3-matches-and-card`). A phase holds 2–4 tickets from `docs/tickets/README.md`, and all of them are built on that one branch. Phase 1 used one branch per ticket (`feature/01-project-skeleton` and so on) before this rule.
 * `fix/*`: One branch per verified codebase bug fix (e.g., `fix/04-email-domain-check`).
 * **Branch Mechanics:** All branches must branch directly from the latest pulled version of `main`. Branch naming slugs must be entirely lowercase, use alphanumeric characters, and use hyphens for spacing (`kebab-case`).
 
@@ -20,11 +20,12 @@
   * `refactor`: Structural optimization or renaming code files with no behavior modifications.
   * `test`: Adding or altering fake database seeds or verification simulation logic.
   * `chore`: Updating `.gitignore`, altering configuration parameters, or adjusting package dependencies.
+* **One Commit per Ticket or Layer:** On a phase branch, each ticket (or one layer of a ticket, such as its route and its screen) gets its own commit, so the pull request can be read ticket by ticket. Doc changes for the phase go in their own `docs` commit.
 * **Banned Messaging Syntax:** Never use open-ended keywords like `"update"`, `"changes"`, `"wip"`, or temporary placeholders like `"fix stuff"`. Every message must detail exactly what changed in plain words.
 
 ## 4. Pull Request Integration (The Solo Code Review Protocol)
-* **The Structure:** Exactly one feature branch corresponds to one active Pull Request. Pull Request descriptions must cleanly summarize what changed, the specific verification steps to manually test the feature, and a note indicating mobile view layout rendering is verified.
-* **The Solo Approval Process:** To resolve the reviewer paradox, the developer will utilize a Squash and Merge strategy on GitHub. Before pressing merge, the developer must manually review the file diff changes inside VS Code to verify no API keys, passwords, or raw configuration variables are leaked. 
+* **The Structure:** Exactly one phase branch corresponds to one active Pull Request, which carries every ticket of that phase. The phase is integrated into `main` only through that one Squash and Merge pull request. Pull Request descriptions must cleanly summarize what changed, the specific verification steps to manually test the feature, and a note indicating mobile view layout rendering is verified.
+* **The Solo Approval Process:** To resolve the reviewer paradox, the developer will utilize a Squash and Merge strategy on GitHub. Before pressing merge, the developer must manually review the file diff changes inside VS Code to verify no API keys, passwords, or raw configuration variables are leaked, run `node --test` (all tests pass) and click through the phase in Chrome at a 390px width. 
 * **Branch Cleanup:** Once a Pull Request is successfully squashed and integrated into `main`, the local and remote branch must be permanently deleted immediately to prevent branch accumulation.
 
 ## 5. Environment Boundaries & Data Routing
