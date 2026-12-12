@@ -112,6 +112,29 @@
         </g>
       </g>
     </symbol>
+    <symbol id="icon-cake" viewBox="0 0 24 24">
+      <path d="M4 20.5h16M5.5 20.5v-7a1.5 1.5 0 0 1 1.5-1.5h10a1.5 1.5 0 0 1 1.5 1.5v7M5.5 15.5c1.2 1 2.4 1 3.6 0s2.4-1 3.6 0 2.4 1 3.6 0 1.8-.8 2.2-.5M12 12V9M12 6.5c-.9-.9-.9-2 0-3 .9 1 .9 2.1 0 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-sparkle" viewBox="0 0 24 24">
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24">
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="12" cy="10" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
+    <symbol id="icon-pencil" viewBox="0 0 24 24">
+      <path d="M15.5 4.5l4 4L9 19l-5 1 1-5zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-chat" viewBox="0 0 24 24">
+      <path d="M12 4a8 8 0 0 0-6.9 12.1L4 20l4-1.1A8 8 0 1 0 12 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-person" viewBox="0 0 64 64">
+      <circle cx="32" cy="23" r="10" fill="none" stroke="currentColor" stroke-width="4"/>
+      <path d="M14 54c1.5-11 9-17 18-17s16.5 6 18 17" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    </symbol>
     <symbol id="icon-tick" viewBox="0 0 24 24">
       <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
@@ -186,7 +209,7 @@
       <span class="round-icon round-icon-sage round-icon-large"><svg><use href="#icon-tick"/></svg></span>
       <h1 class="heading">Verified</h1>
       <p class="lead">You're in, ASUer. Let's set up your profile.</p>
-      <button type="button" class="button button-primary" data-go="setup-placeholder">Set up my profile</button>
+      <button type="button" class="button button-primary" data-start-setup>Set up my profile</button>
     </section>
 
     <!-- Screen 1: log-in view -->
@@ -213,15 +236,7 @@
       </form>
     </section>
 
-    <!-- Screen 2 stand-in for first-time setup until ticket 11 (Phase 4). No tab bar: no account exists yet. -->
-    <section class="view view-centered" data-view="setup-placeholder" hidden>
-      <svg class="logo" aria-hidden="true"><use href="#logo"/></svg>
-      <h1 class="heading">Set up your profile</h1>
-      <p class="lead">Profile setup arrives in Phase 4 (ticket 11). Until then, log in with the demo account to try the deck.</p>
-      <button type="button" class="button button-outline" data-go="log-in">Go to log in</button>
-    </section>
-
-    <!-- Screens with the tab bar: Me (stand-in), Deck, Buddies (stand-in) -->
+    <!-- Screens with the tab bar: Me, Deck, Buddies. During first-time setup the shell hides the tab bar. -->
     <div class="shell" data-view="shell" hidden>
       <header class="app-header">
         <svg class="logo logo-small" aria-hidden="true"><use href="#logo"/></svg>
@@ -244,10 +259,20 @@
           </div>
         </section>
 
-        <!-- Stand-in until ticket 11 (Me) -->
-        <section class="placeholder-panel" data-tab-panel="me" hidden>
-          <h1 class="heading">My profile</h1>
-          <p class="lead">The profile editor arrives in Phase 4 (ticket 11).</p>
+        <!-- Screen 2: drawn by app.js (tickets 11 and 12). It has its own header with Save, so the shell header hides. -->
+        <section class="profile" data-tab-panel="me" aria-labelledby="profile-title" hidden>
+          <header class="profile-head">
+            <svg class="logo logo-small" aria-hidden="true"><use href="#logo"/></svg>
+            <h1 class="profile-title" id="profile-title" data-profile-title>My profile</h1>
+            <button type="button" class="button button-primary profile-save" data-profile-save disabled>Save</button>
+          </header>
+          <div class="segmented" role="tablist" aria-label="Profile view">
+            <button type="button" class="segment" role="tab" id="profile-tab-edit" aria-controls="profile-scroll" data-profile-tab="edit">Edit</button>
+            <button type="button" class="segment" role="tab" id="profile-tab-preview" aria-controls="profile-scroll" data-profile-tab="preview">Preview</button>
+          </div>
+          <div class="profile-scroll" id="profile-scroll" role="tabpanel" data-profile-scroll></div>
+          <!-- The gallery picker (R3). One input serves every frame; there is no photo link field anywhere. -->
+          <input type="file" accept="image/*" class="visually-hidden" tabindex="-1" aria-hidden="true" data-photo-input>
         </section>
 
         <!-- Screen 5 -->
@@ -266,6 +291,10 @@
         </button>
       </nav>
     </div>
+
+    <!-- Screen 2 pickers (birthday, MBTI, major, year, spot, prompts) and the full-screen Interests picker. -->
+    <div class="sheet-layer" data-sheet-layer hidden></div>
+    <div class="picker-screen" data-interest-picker role="dialog" aria-modal="true" aria-labelledby="interest-picker-title" hidden></div>
 
     <!-- Screen 4: Match Revealed, drawn by app.js over Screen 3 or Screen 5. No message box, ever (N1). -->
     <div class="match-modal" data-match-modal role="dialog" aria-modal="true" aria-labelledby="match-heading" hidden></div>

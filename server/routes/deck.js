@@ -49,15 +49,21 @@ export async function countBuddies(db, studentId) {
   return result.rows[0].total;
 }
 
+// R10: the tag follows the Asia/Amman calendar day, so at 00:00 Amman it moves on with no reset job.
+// Only the yes/no leaves the server; the MM-DD itself is never sent (N5). Shared with the card route.
+export const birthdayToday = (alias, nowParam) => `
+  COALESCE(${alias}.birthday = to_char(${nowParam}::timestamptz AT TIME ZONE 'Asia/Amman', 'MM-DD'), false)`;
+
 // The column list is the N4 boundary: contact details, gender and birthday are never selected,
 // so they cannot leak into a deck response even by accident.
-async function findCandidates(db, studentId, limit) {
+async function findCandidates(db, studentId, limit, now) {
   const result = await db.query(
     `SELECT candidate.id, candidate.first_name, candidate.last_name, candidate.major,
             candidate.academic_year, candidate.buddy_preference, candidate.prompts,
             candidate.interest_tags, candidate.mbti, candidate.favourite_spot,
             candidate.schedule_blocks,
             1 + cardinality(candidate.extra_photos) AS photo_count,
+            ${birthdayToday('candidate', '$3')} AS birthday_today,
             ARRAY(SELECT candidate.schedule_blocks[cell] AND viewer.schedule_blocks[cell]
                     FROM generate_series(1, ${scheduleCells}) AS cell ORDER BY cell) AS shared_blocks,
             (SELECT count(*) FROM generate_series(1, ${scheduleCells}) AS cell
@@ -71,7 +77,7 @@ async function findCandidates(db, studentId, limit) {
         AND ${mutualGenderFilter}
       ORDER BY overlap_score DESC, random()
       LIMIT $2`,
-    [studentId, limit],
+    [studentId, limit, now],
   );
 
   return result.rows.map((row) => ({
@@ -93,7 +99,7 @@ export async function getDeck(db, studentId, now = new Date()) {
     return { status: 'cap_reached', cards: [], buddy_count: buddyCount };
   }
 
-  const cards = await findCandidates(db, studentId, dailyCap - swipesToday);
+  const cards = await findCandidates(db, studentId, dailyCap - swipesToday, now);
   if (cards.length === 0) {
     return { status: 'deck_exhausted', cards: [], buddy_count: buddyCount };
   }

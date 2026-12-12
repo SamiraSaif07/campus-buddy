@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import pool from '../db/pool.js';
 import { requireStudent } from '../helpers/session.js';
+import { birthdayToday } from './deck.js';
 
 const router = Router();
 
@@ -23,13 +24,14 @@ export const mutualMatch = `
 // The same columns as a deck card, so one card component can draw both. Contact details, gender,
 // gender preference and birthday are never selected here (N4, R9, N5).
 // On the viewer's own card nothing counts as shared, because overlap only means something between two people.
-export async function getStudentCard(db, viewerId, studentId) {
+export async function getStudentCard(db, viewerId, studentId, now = new Date()) {
   const result = await db.query(
     `SELECT other.id, other.first_name, other.last_name, other.major, other.academic_year,
             other.buddy_preference, other.prompts, other.interest_tags, other.mbti,
             other.favourite_spot, other.schedule_blocks,
             1 + cardinality(other.extra_photos) AS photo_count,
             other.id = viewer.id AS own_card,
+            ${birthdayToday('other', '$3')} AS birthday_today,
             ARRAY(SELECT other.id <> viewer.id AND other.schedule_blocks[cell] AND viewer.schedule_blocks[cell]
                     FROM generate_series(1, ${scheduleCells}) AS cell ORDER BY cell) AS shared_blocks,
             (SELECT count(*) FROM generate_series(1, ${scheduleCells}) AS cell
@@ -39,7 +41,7 @@ export async function getStudentCard(db, viewerId, studentId) {
        JOIN students other ON other.id = $2
       WHERE viewer.id = $1
         AND (other.id = viewer.id OR (${mutualMatch}))`,
-    [viewerId, studentId],
+    [viewerId, studentId, now],
   );
   const card = result.rows[0];
   if (!card) return null;

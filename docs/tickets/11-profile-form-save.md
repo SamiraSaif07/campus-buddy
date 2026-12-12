@@ -15,6 +15,7 @@ New students need a profile before anyone can see them, and existing students ne
 * The 5×5 grid saves as the 25-element `schedule_blocks` array (index = day × 5 + block, Sunday first) and reloads with the same cells selected.
 * Birthday, if picked, is saved as `MM-DD` with no year; MBTI, if picked, is one of the 16 types in data-model.md; the server rejects any other value.
 * Opening Screen 2 from "Me" loads the saved values; saving overwrites them in place.
+* Gender is read-only after the first save, and the server refuses a save that changes it (decided 2026-12-12).
 * There is no free-text "About me" field.
 * Empty, loading and error states match design.md, Screen 2.
 

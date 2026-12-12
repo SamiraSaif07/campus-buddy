@@ -440,3 +440,21 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Decision:** Each phase is built on one `feature/phase-N-<slug>` branch from `main` (e.g. `feature/phase-3-matches-and-card`), with one commit per ticket or layer, and integrated through one Squash and Merge pull request into `main` after review, `node --test` and a click-through at 390 px.
 * **Rejection:** Rejected one branch and pull request per ticket.
 * **Consequence:** `workflow.md` and `tickets/README.md` ("When is a phase done") are updated. `main` gets one squashed commit per phase; the per-ticket commits stay readable in the pull request. Stale wording in `README.md` ("Applied Science University", Week 5) and `progress.md` is brought up to date at the same time.
+
+## 2026-12-12 — Gender Locked After the First Save
+* **Context:** Gender drives only the R15 filter, but a student who changed it after matching would move into a deck the people they matched never agreed to share with them. Nothing in the docs said whether it could be edited.
+* **Decision:** Gender is chosen once, on the first save of Screen 2. After that the Female / Male pills are read-only with the note "Gender can't be changed once your profile is saved.", and the profile route refuses a save that changes it. Gender preference (`Only Girls` / `Only Boys` / `Both`) stays editable at any time.
+* **Rejection:** Rejected keeping Gender editable, and rejected a support path for changing it in the MVP.
+* **Consequence:** `data-model.md` (`gender`), `design.md` (Screen 2, Basics) and ticket 11 record the lock; `node --test` covers the refused change.
+
+## 2026-12-12 — Demo Reset Also Restores the Demo Profile
+* **Context:** On Demo Night the demo account's gender preference is switched live to show R15, and its card may be edited to show Screen 2. Ticket 14 as first written left the `students` row untouched, so the next rehearsal would start with whatever the last one left behind.
+* **Decision:** `--reset-demo` also overwrites the demo account's own profile fields with its seeded values (gender preference back to `Only Girls`, names, photos, prompts, interests, free blocks, contacts; MBTI and birthday cleared, as seeded) in the same transaction. Its `id`, `email` and `created_at` stay, so every other student's swipes still point at it. Its own swipes and view logs are deleted as before, and its pre-likes are put back.
+* **Rejection:** Rejected restoring only `gender_preference`, and rejected deleting and re-creating the demo row.
+* **Consequence:** Ticket 14 is updated. The flag still deletes no `students` row and touches no other student's row.
+
+## 2026-12-12 — Owner's Anime Stickers Kept for Demo Night
+* **Context:** The 2026-12-02 decision said the three Screen 2 spot illustrations had to be the owner's own drawings or properly licensed art before anything was shown publicly, because the mockup stickers show characters from existing anime. Phase 4 first shipped three original SVG drawings in their place.
+* **Decision:** Keep the owner's three stickers for Demo Night, as in the Figma: the jumping pair with "あはは~" above Prompts, the winking #4 above Interests, and the sparkle portrait at the top of the Interests picker. They are static files in `public/assets/stickers/` (transparent PNGs, cut from the owner's images), drawn with `<img>` and empty `alt`, since they are decorative.
+* **Rejection:** Rejected the original SVG drawings for now.
+* **Consequence:** This replaces the "before anything ships or is shown publicly" consequence of 2026-12-02 for Demo Night. The characters belong to their rights holders and the repository is public, so the stickers carry the same risk the 2026-12-02 entry named; swapping them later is one file each, with the same names and sizes.

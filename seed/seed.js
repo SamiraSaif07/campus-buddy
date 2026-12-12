@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import pool from '../server/db/pool.js';
 import { hashPassword } from '../server/helpers/password.js';
@@ -55,11 +57,11 @@ function checkProfile(profile, questions, tags) {
 }
 
 // Everything slow or likely to fail happens before the transaction opens.
-async function prepareStudents(demoPassword) {
+async function prepareStudents(demoPassword, include = () => true) {
   const questions = await readDocList('prompts.md');
   const tags = await readDocList('interests.md');
 
-  return Promise.all(profiles.map(async (profile) => {
+  return Promise.all(profiles.filter(include).map(async (profile) => {
     checkProfile(profile, questions, tags);
     const password = profile.email === demoEmail ? demoPassword : randomBytes(24).toString('base64url');
 
@@ -149,6 +151,93 @@ async function writeSeed(students) {
   }
 }
 
+// ---------- Demo Night reset (ticket 14) ----------
+
+// The seeded profile fields the reset puts back, so a rehearsal that switched the demo account to
+// "Both" (R15) or edited its card starts the next run as seeded (decided 2026-12-12, with Samira).
+// id, email and created_at stay as they are, so every other student's swipes still point at it.
+async function restoreDemoProfile(db, demo) {
+  const result = await db.query(
+    `UPDATE students SET
+       password_hash = $2, first_name = $3, last_name = $4, major = $5, academic_year = $6,
+       buddy_preference = $7, gender = $8, gender_preference = $9, whatsapp_number = $10,
+       main_photo = $11, extra_photos = $12, prompts = $13, favourite_spot = $14, interest_tags = $15,
+       schedule_blocks = $16, instagram_handle = $17, discord_handle = $18, x_handle = $19,
+       mbti = $20, birthday = $21
+     WHERE email = $1
+     RETURNING id`,
+    [
+      demo.email, demo.passwordHash, demo.firstName, demo.lastName, demo.major, demo.academicYear,
+      demo.buddyPreference, demo.gender, demo.genderPreference, demo.whatsappNumber,
+      demo.mainPhotoData, demo.extraPhotoData, JSON.stringify(demo.prompts), demo.favouriteSpot,
+      demo.interestTags, demo.scheduleBlocks, demo.instagramHandle ?? null, demo.discordHandle ?? null,
+      demo.xHandle ?? null, demo.mbti ?? null, demo.birthday ?? null,
+    ],
+  );
+  return result.rows[0]?.id ?? null;
+}
+
+// Must run inside a transaction the caller opens, so a failure part-way changes nothing.
+// The only deletion anywhere in the project, and it reaches the demo account's own rows only:
+// swipes it made and view logs it wrote. Other students' rows are never touched.
+export async function resetDemo(db, demo, likerEmails) {
+  const demoId = await restoreDemoProfile(db, demo);
+  if (!demoId) throw new Error(`The demo account ${demo.email} does not exist yet. Run the seed without --reset-demo first.`);
+
+  const swipes = await db.query('DELETE FROM swipes WHERE swiper_id = $1', [demoId]);
+  const viewLogs = await db.query('DELETE FROM daily_view_logs WHERE user_id = $1', [demoId]);
+
+  const likers = await db.query('SELECT id, email FROM students WHERE email = ANY($1::text[])', [likerEmails]);
+  if (likers.rowCount !== likerEmails.length) {
+    const found = new Set(likers.rows.map((row) => row.email));
+    throw new Error(`Pre-liking profiles missing from the database: ${likerEmails.filter((email) => !found.has(email)).join(', ')}. Run the seed first.`);
+  }
+
+  // A pre-like that is still in place is left alone; one that went missing or became a pass is put back as a like.
+  let reinserted = 0;
+  for (const liker of likers.rows) {
+    const result = await db.query(
+      `INSERT INTO swipes (id, swiper_id, target_id, direction)
+       VALUES ($1, $2, $3, 'like')
+       ON CONFLICT (swiper_id, target_id) DO UPDATE SET direction = 'like'
+         WHERE swipes.direction <> 'like'`,
+      [createId('SWP'), liker.id, demoId],
+    );
+    reinserted += result.rowCount;
+  }
+
+  return {
+    swipesRemoved: swipes.rowCount,
+    viewLogsRemoved: viewLogs.rowCount,
+    preLikesReinserted: reinserted,
+    preLikesTotal: likers.rowCount,
+  };
+}
+
+async function runReset(demoPassword) {
+  const [demo] = await prepareStudents(demoPassword, (profile) => profile.email === demoEmail);
+  const likerEmails = profiles.filter((profile) => profile.likesDemo).map((profile) => profile.email);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const counts = await resetDemo(client, demo, likerEmails);
+    await client.query('COMMIT');
+    console.log(`Demo reset for ${demoEmail}: profile restored to its seeded values.`);
+    console.log(`Removed ${counts.swipesRemoved} swipes and ${counts.viewLogsRemoved} view log rows.`);
+    console.log(`Re-inserted ${counts.preLikesReinserted} pre-liked swipes (${counts.preLikesTotal - counts.preLikesReinserted} were already in place, ${counts.preLikesTotal} in total).`);
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      console.error('Rollback failed:', rollbackError.message || rollbackError.code);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function runSeed() {
   const { DATABASE_URL: databaseUrl, SEED_DEMO_PASSWORD: demoPassword } = process.env;
   if (!databaseUrl || !demoPassword) {
@@ -164,11 +253,25 @@ async function runSeed() {
   }
 }
 
-try {
-  await runSeed();
-} catch (error) {
-  console.error('Seed failed:', error.message || error.code);
-  process.exitCode = 1;
-} finally {
-  await pool.end();
+// Only when run as a command, so the tests can import resetDemo without seeding anything.
+const runAsScript = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (runAsScript) {
+  const resetOnly = process.argv.includes('--reset-demo');
+  try {
+    if (resetOnly) {
+      const { DATABASE_URL: databaseUrl, SEED_DEMO_PASSWORD: demoPassword } = process.env;
+      if (!databaseUrl || !demoPassword) {
+        throw new Error('Set DATABASE_URL and SEED_DEMO_PASSWORD in .env before resetting the demo account');
+      }
+      await runReset(demoPassword);
+    } else {
+      await runSeed();
+    }
+  } catch (error) {
+    console.error(resetOnly ? 'Demo reset failed:' : 'Seed failed:', error.message || error.code);
+    process.exitCode = 1;
+  } finally {
+    await pool.end();
+  }
 }

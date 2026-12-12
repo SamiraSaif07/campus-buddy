@@ -6,6 +6,7 @@ import pool from './db/pool.js';
 import buddiesRoutes from './routes/buddies.js';
 import deckRoutes from './routes/deck.js';
 import matchRevealedRoutes from './routes/match-revealed.js';
+import profileRoutes from './routes/profile.js';
 import signUpAndLogInRoutes from './routes/sign-up-and-log-in.js';
 
 const app = express();
@@ -14,11 +15,15 @@ const port = process.env.PORT || 3000;
 
 // Resolved from this file so the server works no matter which folder it is started from.
 app.use(express.static(path.join(import.meta.dirname, '..', 'public')));
+// A profile save carries up to four photos of at most 100 KB each (about 540 KB as base64 text),
+// over the 100 KB default; every other route keeps the small default.
+app.use('/api/profile', express.json({ limit: '1mb' }));
 app.use(express.json());
 
 app.use(signUpAndLogInRoutes);
 app.use(deckRoutes);
 app.use(matchRevealedRoutes);
+app.use(profileRoutes);
 app.use(buddiesRoutes);
 
 // Unknown API paths answer in JSON like every other API response, not with an HTML page.
