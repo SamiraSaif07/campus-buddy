@@ -1,5 +1,5 @@
-// Campus Buddy front end: Screen 1 (ticket 04), Screen 3 (tickets 06, 07 and 10),
-// Screen 4 (ticket 08) and Screen 5 (ticket 09).
+// Campus Buddy front end: Screen 1 (ticket 04), Screen 2 (tickets 11 and 12), Screen 3 (tickets 06, 07,
+// 10 and 13), Screen 4 (ticket 08) and Screen 5 (ticket 09).
 // The browser only shows what the server returns: no cap counting, overlap or match checks here.
 
 const sessionKey = 'asu_matcher_student_id';
@@ -376,6 +376,7 @@ function wireLogIn() {
 
 function openShell(tab) {
   showView('shell');
+  $('[data-view="shell"]').classList.remove('is-setup');
   selectTab(tab);
 }
 
@@ -390,8 +391,12 @@ function selectTab(tab) {
   const titles = { deck: 'Campus Buddy', buddies: 'Your buddies', me: '' };
   $('[data-shell-title]').textContent = titles[tab];
   $('[data-shell-count]').hidden = true;
+  // Screen 2 draws its own header with the Save button.
+  $('.app-header').hidden = tab === 'me';
+  // The deck is fetched fresh on every visit, so a saved gender preference (R15) changes the pool at once.
   if (tab === 'deck') loadDeck();
   if (tab === 'buddies') loadBuddies();
+  if (tab === 'me') openProfile();
 }
 
 function wireTabs() {
@@ -489,7 +494,9 @@ function buddyPreferenceLabel(value) {
   return value === 'Both' ? 'Study & Hangout' : value;
 }
 
+// The Screen 2 Preview has no stored photos yet, so it hands the card its own sources (ticket 11).
 function photoUrl(card, slot) {
+  if (card.photo_sources) return card.photo_sources[slot] || '';
   return `/api/students/${encodeURIComponent(card.id)}/photos/${slot}`;
 }
 
@@ -512,14 +519,19 @@ function cardMainPhoto(card) {
   image.alt = `Photo of ${card.first_name}`;
   image.draggable = false;
   // A broken main photo must not break the card: show the first-name initial instead.
-  image.addEventListener('error', () => {
+  const showFallback = () => {
     const fallback = make('div', 'card-photo-fallback', card.first_name.charAt(0).toUpperCase());
     fallback.setAttribute('role', 'img');
     fallback.setAttribute('aria-label', `No photo for ${card.first_name}`);
     image.replaceWith(fallback);
-  });
-  image.src = photoUrl(card, 'main');
+  };
+  image.addEventListener('error', showFallback);
+  const source = photoUrl(card, 'main');
   photo.append(image);
+  if (source) image.src = source;
+  else showFallback();
+  // R10: the server says yes or no for the Asia/Amman day; the date itself never reaches the browser (N5).
+  if (card.birthday_today) photo.append(make('span', 'bday-tag', '🍰 B-DAY TODAY!!'));
   return photo;
 }
 
@@ -531,7 +543,9 @@ function cardTop(card) {
   const overlap = make('span', zeroOverlap ? 'pill pill-notice' : 'pill pill-overlap');
   if (!zeroOverlap) overlap.append(icon('icon-clock', 'pill-icon'));
   overlap.append(document.createTextNode(overlapText(card)));
-  pills.append(overlap, make('span', 'pill pill-soft', buddyPreferenceLabel(card.buddy_preference)));
+  pills.append(overlap);
+  // Only the Preview of a half-filled form can lack it; every saved card has one (R5).
+  if (card.buddy_preference) pills.append(make('span', 'pill pill-soft', buddyPreferenceLabel(card.buddy_preference)));
   top.append(name, pills, make('p', 'card-meta', `${card.major} · ${card.academic_year}`));
   return top;
 }
@@ -545,7 +559,7 @@ function placeholderTile(shape) {
 
 function extraPhotoTile(card, slot, shape) {
   // photo_count includes the main photo, so extra photo n exists when n < photo_count.
-  if (slot >= (card.photo_count ?? 1)) return placeholderTile(shape);
+  if (slot >= (card.photo_count ?? 1) || !photoUrl(card, slot)) return placeholderTile(shape);
   const tile = make('div', `zig-tile zig-photo zig-${shape}`);
   const image = make('img');
   image.alt = `${card.first_name}, photo ${slot + 1}`;
@@ -594,8 +608,9 @@ function cardInto(card) {
   for (const tag of tags) pills.append(make('span', 'pill pill-interest', tag));
   if (card.mbti) pills.append(make('span', 'pill pill-outline', card.mbti));
   if (card.favourite_spot) {
+    // A pin, as in the Figma Preview; the words stay for screen readers.
     const spot = make('span', 'pill pill-spot');
-    spot.append(make('span', 'pill-label', 'Favourite ASU spot'), document.createTextNode(card.favourite_spot));
+    spot.append(icon('icon-pin', 'pill-icon'), make('span', 'visually-hidden', 'Favourite ASU spot: '), document.createTextNode(card.favourite_spot));
     pills.append(spot);
   }
   section.append(pills);
@@ -665,8 +680,9 @@ function cardFreeBlocks(card) {
 }
 
 // `swipeable` is false where the same card is only for reading (Screen 4 "See their card", Screen 2 Preview).
-function createCard(card, { swipeable = true } = {}) {
-  const element = make('article', 'card');
+// `inline` lets the Screen 2 Preview scroll with its page instead of inside itself.
+function createCard(card, { swipeable = true, inline = false } = {}) {
+  const element = make('article', inline ? 'card card-inline' : 'card');
   element.setAttribute('aria-label', `${card.first_name} ${card.last_name}`);
 
   // Sits at the top of the scroll area with no height of its own, and fades in once the name scrolls away.
@@ -1341,6 +1357,1446 @@ async function loadBuddies() {
   buddiesContent().replaceChildren(list, make('p', 'buddies-caption', 'Newest match first. Tap a buddy to see their match card.'));
 }
 
+// ---------- Screen 2: the 'Me' profile (tickets 11 and 12) ----------
+// One state object; text inputs update it in place, everything else redraws the open tab.
+// The server checks every rule again (R5, N8); the browser only marks problems sooner.
+
+const requiredTotal = 11;
+const photoFrames = 4;
+const maxPhotoBytes = 100 * 1024;
+const photoTargetBytes = 60 * 1024;
+const blockRanges = ['8:30–10:00', '10:00–11:30', '11:30–1:00', '1:00–2:30', '2:30–4:00'];
+const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const profileMessages = {
+  photo: "That file isn't a photo. Pick a JPG, PNG or WebP image.",
+  saveFailed: "Couldn't save your profile. Your changes are still here.",
+  loadFailed: "Couldn't load your profile.",
+  mainPhoto: 'Add your main photo.',
+  secondPhoto: 'Add a second photo. Two photos are required.',
+  firstName: 'Add your first name.',
+  lastName: 'Add your last name.',
+  major: 'Add your major.',
+  academicYear: 'Pick your academic year.',
+  gender: 'Pick your gender.',
+  genderPreference: "Pick who you'd like to meet.",
+  buddyPreference: "Pick what you're looking for.",
+  whatsapp: 'Enter the 9 digits after +962, e.g. 791234567',
+  promptMissing: 'Answer at least one prompt',
+  handle: 'Use 2 to 32 letters, numbers, dots or underscores.',
+  interestsFull: "That's 8! Remove one to pick another.",
+  genderLocked: "Gender can't be changed once your profile is saved.",
+};
+// Where each field sits on the page, top to bottom, so "scroll to the first problem" picks the right one.
+const fieldOrder = [
+  'photo_0', 'photo_1', 'photo_2', 'photo_3', 'first_name', 'last_name', 'gender', 'gender_preference',
+  'birthday', 'mbti', 'major', 'academic_year', 'favourite_spot', 'buddy_preference', 'schedule_blocks',
+  'prompts', 'interest_tags', 'whatsapp_number', 'instagram_handle', 'discord_handle', 'x_handle',
+];
+
+function emptyProfileValues() {
+  return {
+    first_name: '', last_name: '', gender: '', gender_preference: '', birthday: '', mbti: '',
+    major: '', academic_year: '', favourite_spot: '', buddy_preference: '',
+    schedule_blocks: Array(25).fill(false), prompts: [], interest_tags: [],
+    whatsapp_local: '', instagram_handle: '', discord_handle: '', x_handle: '',
+  };
+}
+
+const profile = {
+  mode: 'edit', // 'setup' until the first save creates the account
+  tab: 'edit',
+  status: 'idle', // 'loading' | 'ready' | 'failed'
+  saving: false,
+  options: null,
+  values: emptyProfileValues(),
+  // Each frame: null, or { state: 'preparing' | 'ready', src, data } where data is a new data URL
+  // or a { keep } pointer to a photo the server already has.
+  photos: Array(photoFrames).fill(null),
+  savedGender: '',
+  errors: {},
+  banner: null,
+  loadedFor: null,
+  pendingFrame: 0,
+};
+
+function profileScroll() {
+  return $('[data-profile-scroll]');
+}
+
+async function loadProfileOptions() {
+  if (profile.options) return true;
+  const result = await api('/api/profile/options');
+  if (!result.ok) return false;
+  profile.options = result.data;
+  return true;
+}
+
+// First-time setup: the account does not exist yet, so there is no tab bar to leave by (design.md, Navigation).
+async function startSetup() {
+  Object.assign(profile, {
+    mode: 'setup', tab: 'edit', status: 'loading', saving: false, values: emptyProfileValues(),
+    photos: Array(photoFrames).fill(null), savedGender: '', errors: {}, banner: null, loadedFor: null,
+  });
+  showView('shell');
+  $('[data-view="shell"]').classList.add('is-setup');
+  selectTab('me');
+}
+
+function openProfile() {
+  if (profile.mode === 'setup') {
+    if (profile.options) profile.status = 'ready';
+    renderProfile();
+    if (!profile.options) loadSetupOptions();
+    return;
+  }
+  // Unsaved edits survive a trip to the Deck; a different account always reloads.
+  if (profile.status === 'ready' && profile.loadedFor === readSession()) {
+    renderProfile();
+    return;
+  }
+  loadOwnProfile();
+}
+
+async function loadSetupOptions() {
+  profile.status = 'loading';
+  renderProfile();
+  const loaded = await loadProfileOptions();
+  profile.status = loaded ? 'ready' : 'failed';
+  renderProfile();
+}
+
+async function loadOwnProfile() {
+  profile.status = 'loading';
+  profile.errors = {};
+  profile.banner = null;
+  renderProfile();
+  const [optionsLoaded, result] = await Promise.all([loadProfileOptions(), api('/api/profile')]);
+  if (result.sessionRejected) return;
+  if (!optionsLoaded || !result.ok) {
+    profile.status = 'failed';
+    renderProfile();
+    return;
+  }
+  fillProfile(result.data.profile);
+  profile.status = 'ready';
+  profile.loadedFor = readSession();
+  renderProfile();
+}
+
+function fillProfile(stored) {
+  const blocks = Array.isArray(stored.schedule_blocks) && stored.schedule_blocks.length === 25
+    ? stored.schedule_blocks.map(Boolean) : Array(25).fill(false);
+  profile.values = {
+    first_name: stored.first_name ?? '',
+    last_name: stored.last_name ?? '',
+    gender: stored.gender ?? '',
+    gender_preference: stored.gender_preference ?? '',
+    birthday: stored.birthday ?? '',
+    mbti: stored.mbti ?? '',
+    major: stored.major ?? '',
+    academic_year: stored.academic_year ?? '',
+    favourite_spot: stored.favourite_spot ?? '',
+    buddy_preference: stored.buddy_preference ?? '',
+    schedule_blocks: blocks,
+    prompts: Array.isArray(stored.prompts) ? stored.prompts.map((prompt) => ({ ...prompt })) : [],
+    interest_tags: Array.isArray(stored.interest_tags) ? [...stored.interest_tags] : [],
+    // The form shows a fixed +962 and the student types the rest (R5).
+    whatsapp_local: String(stored.whatsapp_number ?? '').replace(/^962/, ''),
+    instagram_handle: stored.instagram_handle ?? '',
+    discord_handle: stored.discord_handle ?? '',
+    x_handle: stored.x_handle ?? '',
+  };
+  profile.savedGender = stored.gender ?? '';
+  // A version on the link, because the photo route lets the browser cache a photo for an hour.
+  const version = Date.now();
+  const base = `/api/students/${encodeURIComponent(stored.id)}/photos`;
+  profile.photos = Array.from({ length: photoFrames }, (_, frame) => {
+    if (frame >= (stored.photo_count ?? 1)) return null;
+    const slot = frame === 0 ? 'main' : frame;
+    return { state: 'ready', src: `${base}/${slot}?v=${version}`, data: { keep: slot } };
+  });
+}
+
+// ---------- Screen 2: progress and Save ----------
+
+function whatsappComplete() {
+  return /^\d{9}$/.test(profile.values.whatsapp_local);
+}
+
+function answeredPrompts() {
+  return profile.values.prompts.filter((prompt) => prompt.question && prompt.answer.trim());
+}
+
+// The 11 required inputs of R5, counted the way the progress card words them.
+function requiredDone() {
+  const v = profile.values;
+  return [
+    v.first_name.trim(), v.last_name.trim(), v.major.trim(), v.academic_year, v.gender,
+    v.gender_preference, v.buddy_preference, whatsappComplete(),
+    profile.photos[0]?.state === 'ready', profile.photos[1]?.state === 'ready', answeredPrompts().length > 0,
+  ].filter(Boolean).length;
+}
+
+function photosBusy() {
+  return profile.photos.some((photo) => photo?.state === 'preparing');
+}
+
+// Save waits for both required frames and for any photo still shrinking (ticket 12); every other
+// missing item is shown on the form when Save is pressed (ticket 11).
+function canSave() {
+  return !profile.saving && profile.status === 'ready' && !photosBusy()
+    && profile.photos[0]?.state === 'ready' && profile.photos[1]?.state === 'ready';
+}
+
+function updateProfileChrome() {
+  const save = $('[data-profile-save]');
+  if (!profile.saving) {
+    save.replaceChildren('Save');
+    save.disabled = !canSave();
+  }
+  const done = requiredDone();
+  const progressText = $('[data-progress-text]');
+  if (progressText) {
+    const percent = Math.round((done / requiredTotal) * 100);
+    progressText.textContent = done === requiredTotal ? 'All set! Your card is ready.' : `${done} of ${requiredTotal} required things done`;
+    $('[data-progress-percent]').textContent = `${percent}%`;
+    const bar = $('[data-progress-bar]');
+    bar.style.width = `${percent}%`;
+    bar.parentElement.setAttribute('aria-valuenow', String(done));
+  }
+}
+
+// ---------- Screen 2: drawing ----------
+
+function renderProfile() {
+  const panel = $('[data-tab-panel="me"]');
+  $('[data-profile-title]').textContent = profile.mode === 'setup' ? 'Set up your profile' : 'My profile';
+  for (const tab of $$('[data-profile-tab]', panel)) {
+    const active = tab.dataset.profileTab === profile.tab;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+  }
+  const scroll = profileScroll();
+  scroll.setAttribute('aria-labelledby', `profile-tab-${profile.tab}`);
+
+  // Redrawing keeps the reader's place and the focused control, so a tap never jumps the page.
+  const scrollTop = scroll.scrollTop;
+  const focusKey = document.activeElement?.closest?.('[data-key]')?.dataset.key;
+
+  let content;
+  if (profile.status === 'loading') content = profileSkeleton();
+  else if (profile.status === 'failed') content = profileLoadFailed();
+  else content = profile.tab === 'edit' ? editTab() : previewTab();
+  scroll.replaceChildren(content);
+  scroll.inert = profile.saving;
+
+  scroll.scrollTop = scrollTop;
+  if (focusKey) $(`[data-key="${CSS.escape(focusKey)}"]`, scroll)?.focus({ preventScroll: true });
+  updateProfileChrome();
+}
+
+function profileSkeleton() {
+  const box = make('div', 'profile-cards');
+  box.setAttribute('aria-busy', 'true');
+  box.setAttribute('aria-label', 'Loading your profile');
+  for (const height of [64, 300, 220, 180]) {
+    const card = make('div', 'profile-card profile-card-skeleton');
+    card.style.height = `${height}px`;
+    box.append(card);
+  }
+  return box;
+}
+
+function profileLoadFailed() {
+  const box = make('div', 'deck-message');
+  box.setAttribute('role', 'alert');
+  const retry = make('button', 'button button-primary button-small', 'Retry');
+  retry.type = 'button';
+  retry.addEventListener('click', () => (profile.mode === 'setup' ? loadSetupOptions() : loadOwnProfile()));
+  box.append(make('p', '', profileMessages.loadFailed), retry);
+  return box;
+}
+
+function cardBlock(title, extraClass = '') {
+  const card = make('section', `profile-card ${extraClass}`.trim());
+  if (title) card.append(make('h2', 'profile-card-title', title));
+  return card;
+}
+
+function fieldError(field) {
+  const text = profile.errors[field];
+  if (!text) return null;
+  const line = make('p', 'field-error', text);
+  line.id = `error-${field}`;
+  return line;
+}
+
+function setError(field, text) {
+  if (text) profile.errors[field] = text;
+  else delete profile.errors[field];
+}
+
+function editTab() {
+  const box = make('div', 'profile-cards');
+  if (profile.banner) {
+    const banner = make('div', 'banner');
+    banner.setAttribute('role', 'alert');
+    setBanner(banner, profile.banner.text, profile.banner.action);
+    box.append(banner);
+  }
+  box.append(progressCard(), photoCard(), basicsCard(), campusCard(), promptsCard(), interestsCard(), contactCard());
+  return box;
+}
+
+function progressCard() {
+  const card = cardBlock('', 'profile-progress');
+  const row = make('div', 'progress-row');
+  const text = make('span', 'progress-text');
+  text.dataset.progressText = '';
+  const percent = make('span', 'progress-percent');
+  percent.dataset.progressPercent = '';
+  row.append(text, percent);
+  const track = make('div', 'progress-track');
+  track.setAttribute('role', 'progressbar');
+  track.setAttribute('aria-label', 'Required things done');
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', String(requiredTotal));
+  const bar = make('div', 'progress-bar');
+  bar.dataset.progressBar = '';
+  track.append(bar);
+  card.append(row, track);
+  return card;
+}
+
+// ---------- Screen 2: the photo wall (ticket 12) ----------
+
+const frameSpecs = [
+  { shape: 'main', label: 'Main photo', badge: 'badge-coral', name: 'main photo' },
+  { shape: 'second', label: 'Photo 2', badge: 'badge-sage', name: 'photo 2' },
+  { shape: 'circle', label: '', badge: '', name: 'optional photo 3' },
+  { shape: 'rect', label: '', badge: '', name: 'optional photo 4' },
+];
+
+function photoCard() {
+  const card = cardBlock('Your photos');
+  card.append(make('p', 'profile-card-lead', 'Tap a frame to pick from your gallery. Your main photo leads your card; the others sit between your prompts.'));
+  const wall = make('div', 'photo-wall');
+  frameSpecs.forEach((spec, frame) => wall.append(photoFrame(spec, frame)));
+  card.append(wall);
+  for (let frame = 0; frame < photoFrames; frame += 1) {
+    const error = fieldError(`photo_${frame}`);
+    if (error) card.append(error);
+  }
+  return card;
+}
+
+function photoFrame(spec, frame) {
+  const photo = profile.photos[frame];
+  const wrap = make('div', `photo-frame frame-${spec.shape}`);
+  wrap.dataset.field = `photo_${frame}`;
+  if (profile.errors[`photo_${frame}`]) wrap.classList.add('is-invalid');
+
+  const pick = make('button', 'frame-pick');
+  pick.type = 'button';
+  pick.dataset.key = `frame-${frame}`;
+  const required = frame < 2;
+  pick.setAttribute('aria-label', photo ? `Change your ${spec.name}` : `Add your ${spec.name}${required ? ' (required)' : ''}`);
+  if (photo?.state === 'ready') {
+    const image = make('img');
+    image.alt = '';
+    image.src = photo.src;
+    image.draggable = false;
+    pick.append(image);
+  } else if (photo?.state === 'preparing') {
+    pick.setAttribute('aria-busy', 'true');
+    const busy = make('span', 'frame-busy');
+    busy.append(make('span', 'spinner'), make('span', '', 'Preparing photo…'));
+    pick.append(busy);
+  } else {
+    pick.classList.add(required ? 'is-empty-required' : 'is-empty');
+    pick.append(icon('icon-plus', 'frame-plus'));
+  }
+  pick.addEventListener('click', () => {
+    profile.pendingFrame = frame;
+    $('[data-photo-input]').click();
+  });
+  wrap.append(pick);
+
+  if (spec.label) wrap.append(make('span', `frame-badge ${spec.badge}`, spec.label));
+  if (photo?.state === 'ready') {
+    const remove = make('button', 'frame-remove');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove your ${spec.name}`);
+    remove.append(icon('icon-close'));
+    remove.addEventListener('click', () => {
+      profile.photos[frame] = null;
+      setError(`photo_${frame}`, null);
+      renderProfile();
+      pick.focus();
+    });
+    wrap.append(remove);
+  }
+  return wrap;
+}
+
+function readAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+function canvasBlob(canvas, type, quality) {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+}
+
+// createImageBitmap honours the phone's rotation flag; the <img> path covers browsers without it.
+async function decodeImage(file) {
+  if (window.createImageBitmap) {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch (error) {
+      console.error('createImageBitmap could not read the file, trying an <img>:', error);
+    }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// R3: the picture is shrunk here (longest side about 800 px, WebP or JPEG, aiming for 40–60 KB)
+// with the Canvas API alone, so the free database stays small. The server refuses anything over 100 KB.
+async function shrinkPhoto(file) {
+  const image = await decodeImage(file);
+  const width = image.width || image.naturalWidth;
+  const height = image.height || image.naturalHeight;
+  if (!width || !height) throw new Error('The picture has no size');
+
+  let best = null;
+  for (const longest of [800, 640, 480]) {
+    const scale = Math.min(1, longest / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const context = canvas.getContext('2d');
+    // A transparent PNG would turn black as JPEG, so the picture sits on white.
+    context.fillStyle = '#FFFFFF';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+      let blob = await canvasBlob(canvas, 'image/webp', quality);
+      // Browsers that cannot write WebP hand back a PNG instead; JPEG is the fallback the server accepts.
+      if (!blob || blob.type !== 'image/webp') blob = await canvasBlob(canvas, 'image/jpeg', quality);
+      if (!blob) continue;
+      if (!best || blob.size < best.size) best = blob;
+      if (blob.size <= photoTargetBytes) {
+        image.close?.();
+        return readAsDataUrl(blob);
+      }
+    }
+  }
+  image.close?.();
+  if (best && best.size <= maxPhotoBytes) return readAsDataUrl(best);
+  throw new Error('The picture is still over 100 KB after shrinking');
+}
+
+async function photoPicked(file) {
+  const frame = profile.pendingFrame;
+  const previous = profile.photos[frame];
+  profile.photos[frame] = { state: 'preparing' };
+  setError(`photo_${frame}`, null);
+  if (profile.banner?.text === profileMessages.photo) profile.banner = null;
+  renderProfile();
+
+  try {
+    const data = await shrinkPhoto(file);
+    profile.photos[frame] = { state: 'ready', src: data, data };
+  } catch (error) {
+    console.error('The picked file could not be used as a photo:', error);
+    profile.photos[frame] = previous?.state === 'ready' ? previous : null;
+    setError(`photo_${frame}`, profileMessages.photo);
+    profile.banner = { text: profileMessages.photo };
+  }
+  renderProfile();
+}
+
+// ---------- Screen 2: Basics and Campus & schedule ----------
+
+function textField({ field, label, value, required, onInput, autocomplete, maxLength }) {
+  const wrap = make('label', 'field');
+  wrap.dataset.field = field;
+  wrap.append(make('span', 'field-label', `${label}${required ? ' *' : ''}`));
+  const input = make('input', 'input');
+  input.value = value;
+  input.dataset.key = field;
+  if (autocomplete) input.autocomplete = autocomplete;
+  if (maxLength) input.maxLength = maxLength;
+  if (profile.errors[field]) {
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', `error-${field}`);
+  }
+  input.addEventListener('input', () => {
+    onInput(input.value);
+    if (profile.errors[field]) {
+      setError(field, null);
+      markInvalid(input, false);
+      wrap.querySelector('.field-error')?.remove();
+    }
+    updateProfileChrome();
+  });
+  wrap.append(input);
+  const error = fieldError(field);
+  if (error) wrap.append(error);
+  return wrap;
+}
+
+// A row of pills that behaves as one radio group.
+function choicePills({ field, label, required, choices, value, onPick, disabled = false, note }) {
+  const group = make('div', 'field');
+  group.dataset.field = field;
+  const labelId = `label-${field}`;
+  const heading = make('span', 'field-label', `${label}${required ? ' *' : ''}`);
+  heading.id = labelId;
+  const row = make('div', `choice-row choice-row-${choices.length}`);
+  row.setAttribute('role', 'radiogroup');
+  row.setAttribute('aria-labelledby', labelId);
+  if (profile.errors[field]) row.classList.add('is-invalid');
+  for (const choice of choices) {
+    const button = make('button', 'choice', choice.label ?? choice);
+    button.type = 'button';
+    const choiceValue = choice.value ?? choice;
+    button.dataset.key = `${field}-${choiceValue}`;
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', String(value === choiceValue));
+    button.disabled = disabled;
+    button.addEventListener('click', () => {
+      setError(field, null);
+      onPick(choiceValue);
+      renderProfile();
+    });
+    row.append(button);
+  }
+  group.append(heading, row);
+  if (note) group.append(make('p', 'field-hint', note));
+  const error = fieldError(field);
+  if (error) group.append(error);
+  return group;
+}
+
+function pickerRow({ field, iconId, label, required, value, placeholder, onOpen }) {
+  const row = make('button', 'picker-row');
+  row.type = 'button';
+  row.dataset.field = field;
+  row.dataset.key = field;
+  if (profile.errors[field]) row.classList.add('is-invalid');
+  const badge = make('span', 'row-icon');
+  badge.append(icon(iconId));
+  const text = make('span', 'row-text');
+  text.append(make('span', 'row-label', `${label}${required ? ' *' : ''}`), make('span', value ? 'row-value' : 'row-value is-empty', value || placeholder));
+  row.append(badge, text, icon('icon-open', 'row-chevron'));
+  row.addEventListener('click', () => onOpen(row));
+  const wrap = make('div', 'picker-row-wrap');
+  wrap.append(row);
+  const error = fieldError(field);
+  if (error) wrap.append(error);
+  return wrap;
+}
+
+function birthdayLabel(value) {
+  const match = /^(\d{2})-(\d{2})$/.exec(value || '');
+  if (!match) return '';
+  return `${Number(match[2])} ${monthNames[Number(match[1]) - 1]}`;
+}
+
+function basicsCard() {
+  const v = profile.values;
+  const card = cardBlock('Basics');
+  const names = make('div', 'field-pair');
+  names.append(
+    textField({ field: 'first_name', label: 'First name', required: true, value: v.first_name, autocomplete: 'given-name', maxLength: 40, onInput: (text) => { v.first_name = text; } }),
+    textField({ field: 'last_name', label: 'Last name', required: true, value: v.last_name, autocomplete: 'family-name', maxLength: 40, onInput: (text) => { v.last_name = text; } }),
+  );
+  card.append(names);
+
+  // Gender is locked after the first save (decided 2026-12-12); the server refuses a change too.
+  const locked = profile.mode === 'edit' && Boolean(profile.savedGender);
+  card.append(choicePills({
+    field: 'gender', label: 'Gender', required: true, choices: ['Female', 'Male'], value: v.gender, disabled: locked,
+    note: locked ? profileMessages.genderLocked : '',
+    onPick: (gender) => {
+      if (v.gender === gender) return;
+      v.gender = gender;
+      // R15: the preference defaults to the student's own gender whenever Gender is picked.
+      v.gender_preference = gender === 'Female' ? 'Only Girls' : 'Only Boys';
+      setError('gender_preference', null);
+    },
+  }));
+
+  // Shown only once Gender is chosen, and only the student's own gender's option or Both (R15).
+  if (v.gender) {
+    const own = v.gender === 'Female' ? 'Only Girls' : 'Only Boys';
+    card.append(choicePills({
+      field: 'gender_preference', label: "Who you'd like to meet", required: true, choices: [own, 'Both'],
+      value: v.gender_preference, onPick: (choice) => { v.gender_preference = choice; },
+    }));
+  }
+
+  const rows = make('div', 'picker-rows');
+  rows.append(
+    pickerRow({ field: 'birthday', iconId: 'icon-cake', label: 'Birthday', value: birthdayLabel(v.birthday), placeholder: 'Add your birthday', onOpen: openBirthdaySheet }),
+    pickerRow({ field: 'mbti', iconId: 'icon-sparkle', label: 'MBTI', value: v.mbti, placeholder: 'Add your type', onOpen: (row) => openListSheet({
+      title: 'MBTI', choices: profile.options.mbti_types, value: v.mbti, optional: true, columns: 4, returnTo: row,
+      onPick: (choice) => { v.mbti = choice; },
+    }) }),
+  );
+  card.append(rows);
+  return card;
+}
+
+function campusCard() {
+  const v = profile.values;
+  const card = cardBlock('Campus & schedule');
+  const rows = make('div', 'picker-rows');
+  rows.append(
+    pickerRow({ field: 'major', iconId: 'icon-deck', label: 'Major', required: true, value: v.major, placeholder: 'Add your major', onOpen: openMajorSheet }),
+    pickerRow({ field: 'academic_year', iconId: 'icon-clock', label: 'Academic year', required: true, value: v.academic_year, placeholder: 'Pick your year', onOpen: (row) => openListSheet({
+      title: 'Academic year', choices: profile.options.academic_years, value: v.academic_year, returnTo: row,
+      onPick: (choice) => { v.academic_year = choice; setError('academic_year', null); },
+    }) }),
+    pickerRow({ field: 'favourite_spot', iconId: 'icon-pin', label: 'Favourite ASU spot', value: v.favourite_spot, placeholder: 'Pick a spot', onOpen: (row) => openListSheet({
+      title: 'Favourite ASU spot', choices: profile.options.asu_spots, value: v.favourite_spot, optional: true, returnTo: row,
+      onPick: (choice) => { v.favourite_spot = choice; },
+    }) }),
+  );
+  card.append(rows);
+  card.append(choicePills({
+    field: 'buddy_preference', label: 'Looking for a buddy to…', required: true, choices: ['Study', 'Hangout', 'Both'],
+    value: v.buddy_preference, onPick: (choice) => { v.buddy_preference = choice; },
+  }));
+  card.append(scheduleEditor());
+  return card;
+}
+
+// R6: 5 blocks × 5 days, saved as 25 booleans with index = day × 5 + block, Sunday first.
+function scheduleEditor() {
+  const blocks = profile.values.schedule_blocks;
+  const section = make('div', 'field');
+  section.dataset.field = 'schedule_blocks';
+  const title = make('span', 'field-label', 'Free lecture blocks');
+  title.id = 'schedule-title';
+  const table = make('table', 'free-grid edit-grid');
+  table.setAttribute('aria-labelledby', 'schedule-title');
+  const headRow = make('tr');
+  headRow.append(make('td', 'free-corner'));
+  scheduleDays.forEach((day, index) => {
+    const th = make('th', '', day);
+    th.scope = 'col';
+    th.setAttribute('abbr', scheduleDayNames[index]);
+    headRow.append(th);
+  });
+  const head = make('thead');
+  head.append(headRow);
+  const body = make('tbody');
+  blockRanges.forEach((range, block) => {
+    const row = make('tr');
+    const th = make('th', 'free-time', range);
+    th.scope = 'row';
+    row.append(th);
+    scheduleDays.forEach((day, dayIndex) => {
+      const cell = dayIndex * 5 + block;
+      const td = make('td');
+      const toggle = make('button', blocks[cell] ? 'grid-toggle is-free' : 'grid-toggle');
+      toggle.type = 'button';
+      toggle.dataset.key = `cell-${cell}`;
+      toggle.setAttribute('aria-pressed', String(blocks[cell]));
+      toggle.setAttribute('aria-label', `${scheduleDayNames[dayIndex]} ${range}`);
+      if (blocks[cell]) toggle.append(icon('icon-tick', 'free-tick'));
+      toggle.addEventListener('click', () => {
+        blocks[cell] = !blocks[cell];
+        renderProfile();
+      });
+      td.append(toggle);
+      row.append(td);
+    });
+    body.append(row);
+  });
+  table.append(head, body);
+  const count = blocks.filter(Boolean).length;
+  const counter = make('p', 'grid-counter', `${count} free ${count === 1 ? 'block' : 'blocks'} selected`);
+  counter.setAttribute('aria-live', 'polite');
+  section.append(title, table, counter);
+  const error = fieldError('schedule_blocks');
+  if (error) section.append(error);
+  return section;
+}
+
+// ---------- Screen 2: Prompts, Interests, Contact ----------
+
+// The owner's stickers, kept for Demo Night (decisions.md, 2026-12-12). Decorative, so screen readers skip them.
+const stickers = {
+  prompts: { src: 'assets/stickers/prompts-jump.png', width: 480, height: 337 },
+  interests: { src: 'assets/stickers/interests-wink.png', width: 480, height: 461 },
+  picker: { src: 'assets/stickers/picker-sparkle.png', width: 327, height: 383 },
+};
+
+function spotIllustration(name) {
+  const box = make('div', `spot-illustration spot-${name}`);
+  const image = make('img', 'spot-art');
+  image.src = stickers[name].src;
+  // Width and height reserve the space before the file arrives, so the card never jumps.
+  image.width = stickers[name].width;
+  image.height = stickers[name].height;
+  image.alt = '';
+  image.draggable = false;
+  box.append(image);
+  return box;
+}
+
+function cardHeading(title, count) {
+  const row = make('div', 'card-heading-row');
+  row.append(make('h2', 'profile-card-title', title), make('span', 'card-count', count));
+  return row;
+}
+
+function promptsCard() {
+  const prompts = profile.values.prompts;
+  const card = cardBlock('');
+  card.dataset.field = 'prompts';
+  card.append(spotIllustration('prompts'), cardHeading('Prompts', `${answeredPrompts().length}/3`));
+  card.append(make('p', 'profile-card-lead', 'Answer 1 to 3. They sit between your photos on your card.'));
+  const list = make('div', 'prompt-list');
+  prompts.forEach((prompt, index) => {
+    const item = make('div', 'prompt-item');
+    item.append(make('p', 'prompt-question', prompt.question), make('p', 'prompt-answer', prompt.answer));
+    const edit = make('button', 'prompt-edit');
+    edit.type = 'button';
+    edit.dataset.key = `prompt-${index}`;
+    edit.setAttribute('aria-label', `Edit your answer to: ${prompt.question}`);
+    edit.append(icon('icon-pencil'));
+    edit.addEventListener('click', () => openPromptSheet(index, edit));
+    item.append(edit);
+    list.append(item);
+  });
+  // Empty places stay dashed; the first one is tinted while no prompt is answered, because one is required.
+  for (let index = prompts.length; index < 3; index += 1) {
+    const add = make('button', index === 0 ? 'prompt-add is-required' : 'prompt-add');
+    add.type = 'button';
+    add.dataset.key = `prompt-add-${index}`;
+    add.append(make('span', '', index === 0 ? 'Add a prompt *' : 'Add a prompt'), icon('icon-plus', 'prompt-add-icon'));
+    add.addEventListener('click', () => openPromptSheet(prompts.length, add));
+    list.append(add);
+    // The empty Figma state shows all three; once one is answered, only the next empty place is offered.
+    if (prompts.length > 0) break;
+  }
+  card.append(list);
+  if (profile.errors.prompts) card.classList.add('is-invalid');
+  const error = fieldError('prompts');
+  if (error) card.append(error);
+  return card;
+}
+
+function interestPill(tag, className = 'pill pill-interest') {
+  return make('span', className, tag);
+}
+
+function interestsCard() {
+  const tags = profile.values.interest_tags;
+  const card = cardBlock('');
+  card.dataset.field = 'interest_tags';
+  card.append(spotIllustration('interests'), cardHeading('Interests', `${tags.length}/8`));
+  card.append(make('p', 'profile-card-lead', 'Pick up to 8 things you love. They help you find your kind of people.'));
+  const pills = make('div', 'pill-row');
+  if (tags.length) {
+    pills.append(...tags.map((tag) => interestPill(tag)));
+  } else {
+    for (let index = 0; index < 3; index += 1) {
+      const empty = make('span', 'pill pill-empty');
+      empty.setAttribute('aria-hidden', 'true');
+      pills.append(empty);
+    }
+  }
+  const edit = make('button', 'button button-outline edit-interests', 'Edit interests');
+  edit.type = 'button';
+  edit.dataset.key = 'edit-interests';
+  edit.addEventListener('click', () => openInterestPicker(edit));
+  card.append(pills, edit);
+  const error = fieldError('interest_tags');
+  if (error) card.append(error);
+  return card;
+}
+
+function socialField({ field, label, brand, value, placeholder, onInput }) {
+  const wrap = make('div', 'social-field');
+  const badge = make('span', 'row-icon');
+  badge.append(icon(brand));
+  const inner = textField({ field, label, value, onInput, autocomplete: 'off', maxLength: 33 });
+  const input = $('input', inner);
+  input.placeholder = placeholder;
+  input.autocapitalize = 'none';
+  input.spellcheck = false;
+  wrap.append(badge, inner);
+  return wrap;
+}
+
+function contactCard() {
+  const v = profile.values;
+  const card = cardBlock('Contact & socials');
+  card.append(make('p', 'profile-card-lead', 'Shared with a buddy only after you both swipe right.'));
+
+  const whatsapp = make('div', 'field');
+  whatsapp.dataset.field = 'whatsapp_number';
+  const label = make('label', 'field-label', 'WhatsApp number *');
+  label.htmlFor = 'whatsapp-input';
+  const combo = make('div', 'phone-combo');
+  if (profile.errors.whatsapp_number) combo.classList.add('is-invalid');
+  const prefix = make('span', 'phone-prefix');
+  prefix.append(icon('icon-chat', 'phone-icon'), make('span', '', '+962'));
+  const input = make('input', 'phone-input');
+  input.id = 'whatsapp-input';
+  input.dataset.key = 'whatsapp_number';
+  input.inputMode = 'numeric';
+  input.autocomplete = 'tel-national';
+  input.placeholder = '791234567';
+  // No maxLength: it would cut a pasted "0791234567" to "079123456" before the cleanup below sees it.
+  input.value = v.whatsapp_local;
+  input.setAttribute('aria-describedby', profile.errors.whatsapp_number ? 'error-whatsapp_number' : 'whatsapp-hint');
+  if (profile.errors.whatsapp_number) input.setAttribute('aria-invalid', 'true');
+  // Only digits after the fixed +962: a pasted "+962 79…" or "079…" is trimmed to the 9 that matter.
+  input.addEventListener('input', () => {
+    let digits = input.value.replace(/\D/g, '');
+    if (digits.length > 9 && digits.startsWith('962')) digits = digits.slice(3);
+    if (digits.length === 10 && digits.startsWith('0')) digits = digits.slice(1);
+    input.value = digits.slice(0, 9);
+    v.whatsapp_local = input.value;
+    if (profile.errors.whatsapp_number) {
+      setError('whatsapp_number', null);
+      combo.classList.remove('is-invalid');
+      markInvalid(input, false);
+      whatsapp.querySelector('.field-error')?.remove();
+    }
+    updateProfileChrome();
+  });
+  combo.append(prefix, input);
+  const hint = make('p', 'visually-hidden', 'Type the 9 digits after +962.');
+  hint.id = 'whatsapp-hint';
+  whatsapp.append(label, combo, hint);
+  const error = fieldError('whatsapp_number');
+  if (error) whatsapp.append(error);
+  card.append(whatsapp);
+
+  card.append(
+    socialField({ field: 'instagram_handle', label: 'Instagram (optional)', brand: 'brand-instagram', value: v.instagram_handle, placeholder: 'username', onInput: (text) => { v.instagram_handle = text; } }),
+    socialField({ field: 'discord_handle', label: 'Discord (optional)', brand: 'brand-discord', value: v.discord_handle, placeholder: 'username', onInput: (text) => { v.discord_handle = text; } }),
+    socialField({ field: 'x_handle', label: 'X / Twitter (optional)', brand: 'brand-x', value: v.x_handle, placeholder: 'username', onInput: (text) => { v.x_handle = text; } }),
+  );
+  return card;
+}
+
+// ---------- Screen 2: Preview ----------
+
+// R10 for the student's own card, which has no server answer before the first save.
+// The form already holds the date, so nothing new is shown (N5).
+function birthdayIsToday(mmdd) {
+  if (!mmdd) return false;
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const month = parts.find((part) => part.type === 'month').value;
+  const day = parts.find((part) => part.type === 'day').value;
+  return mmdd === `${month}-${day}`;
+}
+
+// Built from the form's current values, so it also works before the first save (ticket 11).
+// Extra photos are packed as the server packs them, so the zig-zag matches what others will see.
+function previewCard() {
+  const v = profile.values;
+  const extras = profile.photos.slice(1).filter((photo) => photo?.state === 'ready');
+  const sources = { main: profile.photos[0]?.state === 'ready' ? profile.photos[0].src : '' };
+  extras.forEach((photo, index) => { sources[index + 1] = photo.src; });
+  return {
+    id: 'preview',
+    first_name: v.first_name.trim() || 'You',
+    last_name: v.last_name.trim(),
+    major: v.major.trim() || 'Your major',
+    academic_year: v.academic_year || 'Your year',
+    buddy_preference: v.buddy_preference,
+    prompts: answeredPrompts(),
+    interest_tags: v.interest_tags,
+    mbti: v.mbti || null,
+    favourite_spot: v.favourite_spot || null,
+    schedule_blocks: v.schedule_blocks,
+    shared_blocks: Array(25).fill(false),
+    own_card: true,
+    zero_overlap: false,
+    photo_count: 1 + extras.length,
+    photo_sources: sources,
+    birthday_today: birthdayIsToday(v.birthday),
+  };
+}
+
+function previewTab() {
+  const box = make('div', 'preview-wrap');
+  box.append(make('p', 'preview-lead', 'This is exactly how other ASUers see your card. They scroll down for the rest.'));
+  box.append(createCard(previewCard(), { swipeable: false, inline: true }));
+  return box;
+}
+
+// ---------- Screen 2: sheets (pickers) ----------
+
+const sheet = { returnFocus: null, onClose: null };
+
+function sheetLayer() {
+  return $('[data-sheet-layer]');
+}
+
+function openSheet(title, body, footer, returnTo) {
+  sheet.returnFocus = returnTo ?? document.activeElement;
+  const layer = sheetLayer();
+  const panel = make('div', 'sheet');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', 'sheet-title');
+  const head = make('div', 'sheet-head');
+  const heading = make('h2', 'sheet-title', title);
+  heading.id = 'sheet-title';
+  const close = make('button', 'sheet-close');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close');
+  close.append(icon('icon-close'));
+  close.addEventListener('click', closeSheet);
+  head.append(heading, close);
+  const scroll = make('div', 'sheet-body');
+  scroll.append(...[body].flat());
+  panel.append(head, scroll);
+  if (footer) panel.append(footer);
+  layer.replaceChildren(panel);
+  layer.hidden = false;
+  document.body.classList.add('has-modal');
+  ($('[data-autofocus]', panel) ?? close).focus();
+}
+
+function closeSheet() {
+  const layer = sheetLayer();
+  if (layer.hidden) return;
+  layer.hidden = true;
+  layer.replaceChildren();
+  document.body.classList.remove('has-modal');
+  renderProfile();
+  const key = sheet.returnFocus?.dataset?.key;
+  const target = key ? $(`[data-key="${CSS.escape(key)}"]`, profileScroll()) : null;
+  (target ?? sheet.returnFocus)?.focus?.();
+}
+
+function sheetFooter(label, onClick, extra) {
+  const footer = make('div', 'sheet-foot');
+  if (extra) footer.append(extra);
+  const done = make('button', 'button button-primary', label);
+  done.type = 'button';
+  done.addEventListener('click', onClick);
+  footer.append(done);
+  return footer;
+}
+
+function openListSheet({ title, choices, value, optional = false, columns = 1, onPick, returnTo }) {
+  const list = make('div', `sheet-options sheet-options-${columns}`);
+  list.setAttribute('role', 'radiogroup');
+  list.setAttribute('aria-label', title);
+  const all = optional ? [...choices, ''] : choices;
+  for (const choice of all) {
+    const button = make('button', 'sheet-option', choice || 'None');
+    button.type = 'button';
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', String((value || '') === choice));
+    if ((value || '') === choice) button.dataset.autofocus = '';
+    button.addEventListener('click', () => {
+      onPick(choice);
+      closeSheet();
+    });
+    list.append(button);
+  }
+  openSheet(title, list, null, returnTo);
+}
+
+function openBirthdaySheet(returnTo) {
+  const current = /^(\d{2})-(\d{2})$/.exec(profile.values.birthday || '');
+  const month = make('select', 'input');
+  const day = make('select', 'input');
+  month.setAttribute('aria-label', 'Month');
+  day.setAttribute('aria-label', 'Day');
+  month.dataset.autofocus = '';
+  month.append(new Option('Month', ''));
+  monthNames.forEach((name, index) => month.append(new Option(name, String(index + 1).padStart(2, '0'))));
+  const fillDays = () => {
+    const keep = day.value;
+    const max = month.value ? daysInMonth[Number(month.value) - 1] : 31;
+    day.replaceChildren(new Option('Day', ''));
+    for (let index = 1; index <= max; index += 1) day.append(new Option(String(index), String(index).padStart(2, '0')));
+    if (keep && Number(keep) <= max) day.value = keep;
+  };
+  if (current) month.value = current[1];
+  fillDays();
+  if (current) day.value = current[2];
+  month.addEventListener('change', fillDays);
+
+  const row = make('div', 'field-pair');
+  row.append(month, day);
+  // N5: no year is ever asked for or stored.
+  const note = make('p', 'field-hint', 'Month and day only. Your card never shows the date; on the day it shows "🍰 B-DAY TODAY!!".');
+  const clear = make('button', 'button button-outline', 'Clear');
+  clear.type = 'button';
+  clear.addEventListener('click', () => {
+    profile.values.birthday = '';
+    closeSheet();
+  });
+  openSheet('Birthday', [row, note], sheetFooter('Done', () => {
+    profile.values.birthday = month.value && day.value ? `${month.value}-${day.value}` : '';
+    setError('birthday', null);
+    closeSheet();
+  }, clear), returnTo);
+}
+
+// Major is free text; the list only suggests (decisions.md, 2026-11-05).
+function openMajorSheet(returnTo) {
+  const input = make('input', 'input');
+  input.value = profile.values.major;
+  input.placeholder = 'Type your major';
+  input.maxLength = 60;
+  input.setAttribute('aria-label', 'Major');
+  input.dataset.autofocus = '';
+  const list = make('div', 'sheet-options sheet-options-1');
+  const drawSuggestions = () => {
+    const typed = input.value.trim().toLowerCase();
+    const matches = profile.options.major_suggestions.filter((major) => major.toLowerCase().includes(typed));
+    list.replaceChildren(...matches.map((major) => {
+      const button = make('button', 'sheet-option', major);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(profile.values.major === major));
+      button.addEventListener('click', () => {
+        profile.values.major = major;
+        setError('major', null);
+        closeSheet();
+      });
+      return button;
+    }));
+  };
+  input.addEventListener('input', drawSuggestions);
+  drawSuggestions();
+  const save = () => {
+    profile.values.major = input.value.trim();
+    if (profile.values.major) setError('major', null);
+    closeSheet();
+  };
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') save();
+  });
+  openSheet('Major', [input, make('p', 'sheet-subtitle', 'Suggestions'), list], sheetFooter('Done', save), returnTo);
+}
+
+// R5, N8: questions from prompts.md, each used once; answers stop at 150 characters.
+function openPromptSheet(index, returnTo) {
+  const prompts = profile.values.prompts;
+  const existing = prompts[index];
+  const maxLength = profile.options.max_answer_length;
+  const usedElsewhere = new Set(prompts.filter((_, other) => other !== index).map((prompt) => prompt.question));
+  let question = existing?.question ?? '';
+
+  const answer = make('textarea', 'input prompt-answer-input');
+  answer.maxLength = maxLength;
+  answer.rows = 4;
+  answer.value = existing?.answer ?? '';
+  answer.setAttribute('aria-label', 'Your answer');
+  const counter = make('p', 'answer-counter');
+  counter.setAttribute('aria-live', 'polite');
+  const drawCounter = () => {
+    counter.textContent = `${answer.value.length}/${maxLength}`;
+    counter.classList.toggle('is-full', answer.value.length >= maxLength);
+  };
+  answer.addEventListener('input', drawCounter);
+  drawCounter();
+
+  const chosen = make('p', 'prompt-chosen', question || 'Pick a prompt below, then answer it.');
+  const groups = make('div', 'prompt-groups');
+  for (const group of profile.options.prompt_groups) {
+    groups.append(make('h3', 'sheet-subtitle', group.name));
+    const list = make('div', 'sheet-options sheet-options-1');
+    list.setAttribute('role', 'radiogroup');
+    list.setAttribute('aria-label', group.name);
+    for (const item of group.items) {
+      const button = make('button', 'sheet-option', item);
+      button.type = 'button';
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(item === question));
+      // Already-used prompts stay visible but greyed out (design.md, Screen 2).
+      if (usedElsewhere.has(item)) {
+        button.disabled = true;
+        button.setAttribute('aria-label', `${item} (already used)`);
+      }
+      button.addEventListener('click', () => {
+        question = item;
+        chosen.textContent = item;
+        for (const other of $$('.prompt-groups .sheet-option', sheetLayer())) other.setAttribute('aria-checked', String(other === button));
+        answer.focus();
+      });
+      list.append(button);
+    }
+    groups.append(list);
+  }
+  if (question) answer.dataset.autofocus = '';
+
+  const save = () => {
+    if (!question) {
+      chosen.classList.add('is-invalid');
+      chosen.textContent = 'Pick a prompt first.';
+      return;
+    }
+    const text = answer.value.trim().slice(0, maxLength);
+    if (!text) {
+      answer.setAttribute('aria-invalid', 'true');
+      answer.focus();
+      return;
+    }
+    prompts[index] = { question, answer: text };
+    setError('prompts', null);
+    closeSheet();
+  };
+  let remove = null;
+  if (existing) {
+    remove = make('button', 'button button-outline', 'Remove');
+    remove.type = 'button';
+    remove.addEventListener('click', () => {
+      prompts.splice(index, 1);
+      closeSheet();
+    });
+  }
+  openSheet(existing ? 'Edit prompt' : 'Add a prompt', [chosen, answer, counter, groups], sheetFooter('Save prompt', save, remove), returnTo);
+}
+
+// ---------- Screen 2: the Interests picker ----------
+
+const interestPicker = { picks: [], returnFocus: null };
+
+function pickerScreen() {
+  return $('[data-interest-picker]');
+}
+
+// Figma words the categories with "and"; the tags themselves are stored exactly as in interests.md.
+function categoryLabel(name) {
+  return name.replace(' & ', ' and ');
+}
+
+function openInterestPicker(returnTo) {
+  interestPicker.picks = [...profile.values.interest_tags];
+  interestPicker.returnFocus = returnTo;
+  pickerScreen().hidden = false;
+  document.body.classList.add('has-modal');
+  renderInterestPicker();
+  $('.picker-close', pickerScreen()).focus();
+}
+
+function closeInterestPicker(keep) {
+  if (keep) {
+    profile.values.interest_tags = [...interestPicker.picks];
+    setError('interest_tags', null);
+  }
+  pickerScreen().hidden = true;
+  pickerScreen().replaceChildren();
+  document.body.classList.remove('has-modal');
+  renderProfile();
+  const key = interestPicker.returnFocus?.dataset?.key;
+  (key ? $(`[data-key="${CSS.escape(key)}"]`, profileScroll()) : interestPicker.returnFocus)?.focus?.();
+}
+
+function renderInterestPicker() {
+  const screen = pickerScreen();
+  const max = profile.options.max_interests;
+  const picks = interestPicker.picks;
+  const full = picks.length >= max;
+  const oldBody = $('.picker-body', screen);
+  const scrollTop = oldBody?.scrollTop ?? 0;
+  const focusKey = document.activeElement?.dataset?.key;
+
+  const head = make('div', 'picker-head');
+  const close = make('button', 'picker-close');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close without saving');
+  close.dataset.key = 'picker-close';
+  close.append(icon('icon-close'));
+  close.addEventListener('click', () => closeInterestPicker(false));
+  const title = make('h2', 'picker-title', 'Your interests');
+  title.id = 'interest-picker-title';
+  const count = make('span', 'card-count', `${picks.length}/${max}`);
+  count.setAttribute('aria-live', 'polite');
+  count.setAttribute('aria-label', `${picks.length} of ${max} picked`);
+  head.append(close, title, count);
+
+  const body = make('div', 'picker-body');
+  body.append(spotIllustration('picker'));
+  body.append(make('p', 'picker-lead', 'Pick up to 8. They help you find your kind of people.'));
+  if (full) body.append(make('p', 'note-sage picker-full', profileMessages.interestsFull));
+
+  const toggle = (tag) => {
+    const at = picks.indexOf(tag);
+    if (at >= 0) picks.splice(at, 1);
+    else if (picks.length < max) picks.push(tag);
+    renderInterestPicker();
+  };
+
+  const pickSection = make('section', 'picker-section');
+  pickSection.append(make('h3', 'picker-subtitle', 'Your picks'));
+  const pickRow = make('div', 'pill-row');
+  if (picks.length === 0) pickRow.append(make('p', 'field-hint', 'Nothing picked yet.'));
+  for (const tag of picks) {
+    const button = make('button', 'pill pill-interest pick-chip', tag);
+    button.type = 'button';
+    button.dataset.key = `chip-${tag}`;
+    button.setAttribute('aria-label', `Remove ${tag}`);
+    button.addEventListener('click', () => toggle(tag));
+    pickRow.append(button);
+  }
+  pickSection.append(pickRow);
+  body.append(pickSection);
+
+  for (const group of profile.options.interest_groups) {
+    const section = make('section', 'picker-section');
+    section.append(make('h3', 'picker-subtitle', categoryLabel(group.name)));
+    const row = make('div', 'pill-row');
+    for (const tag of group.items) {
+      const picked = picks.includes(tag);
+      const button = make('button', picked ? 'tag-option is-picked' : 'tag-option');
+      button.type = 'button';
+      button.dataset.key = `tag-${tag}`;
+      button.setAttribute('aria-pressed', String(picked));
+      // At 8 the rest dim; they stay focusable so the note above explains why nothing happens.
+      if (full && !picked) {
+        button.classList.add('is-dimmed');
+        button.setAttribute('aria-disabled', 'true');
+      }
+      button.append(make('span', '', tag), make('span', 'tag-mark', picked ? '✓' : '+'));
+      button.addEventListener('click', () => toggle(tag));
+      row.append(button);
+    }
+    section.append(row);
+    body.append(section);
+  }
+
+  const foot = make('div', 'picker-foot');
+  const done = make('button', 'button button-primary', 'Done');
+  done.type = 'button';
+  done.dataset.key = 'picker-done';
+  done.addEventListener('click', () => closeInterestPicker(true));
+  foot.append(done);
+
+  screen.replaceChildren(head, body, foot);
+  body.scrollTop = scrollTop;
+  if (focusKey) {
+    const target = $(`[data-key="${CSS.escape(focusKey)}"]`, screen) ?? close;
+    target.focus({ preventScroll: true });
+  }
+}
+
+// ---------- Screen 2: saving ----------
+
+function profilePayload() {
+  const v = profile.values;
+  return {
+    first_name: v.first_name.trim(),
+    last_name: v.last_name.trim(),
+    major: v.major.trim(),
+    academic_year: v.academic_year,
+    gender: v.gender,
+    gender_preference: v.gender_preference,
+    buddy_preference: v.buddy_preference,
+    whatsapp_number: `962${v.whatsapp_local}`,
+    birthday: v.birthday || null,
+    mbti: v.mbti || null,
+    favourite_spot: v.favourite_spot || null,
+    instagram_handle: v.instagram_handle.trim() || null,
+    discord_handle: v.discord_handle.trim() || null,
+    x_handle: v.x_handle.trim() || null,
+    prompts: answeredPrompts().map(({ question, answer }) => ({ question, answer: answer.trim() })),
+    interest_tags: v.interest_tags,
+    schedule_blocks: v.schedule_blocks,
+    photos: profile.photos.map((photo) => (photo?.state === 'ready' ? photo.data : null)),
+  };
+}
+
+// The same rules the server applies, only so the student sees every problem at once (R5).
+function checkBeforeSave() {
+  const v = profile.values;
+  const errors = {};
+  if (!profile.photos[0]) errors.photo_0 = profileMessages.mainPhoto;
+  if (!profile.photos[1]) errors.photo_1 = profileMessages.secondPhoto;
+  if (!v.first_name.trim()) errors.first_name = profileMessages.firstName;
+  if (!v.last_name.trim()) errors.last_name = profileMessages.lastName;
+  if (!v.gender) errors.gender = profileMessages.gender;
+  else if (!v.gender_preference) errors.gender_preference = profileMessages.genderPreference;
+  if (!v.major.trim()) errors.major = profileMessages.major;
+  if (!v.academic_year) errors.academic_year = profileMessages.academicYear;
+  if (!v.buddy_preference) errors.buddy_preference = profileMessages.buddyPreference;
+  if (answeredPrompts().length === 0) errors.prompts = profileMessages.promptMissing;
+  if (!whatsappComplete()) errors.whatsapp_number = profileMessages.whatsapp;
+  for (const field of ['instagram_handle', 'discord_handle', 'x_handle']) {
+    const handle = v[field].trim().replace(/^@+/, '');
+    if (handle && !/^[A-Za-z0-9._]{2,32}$/.test(handle)) errors[field] = profileMessages.handle;
+  }
+  return errors;
+}
+
+function scrollToFirstProblem() {
+  const first = fieldOrder.find((field) => profile.errors[field]);
+  if (!first) return;
+  const target = $(`[data-field="${first}"]`, profileScroll());
+  if (!target) return;
+  // Only the form scrolls: scrollIntoView would also move the page and push the Save header away.
+  const scroll = profileScroll();
+  const offset = target.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+  scroll.scrollTo({ top: scroll.scrollTop + offset - scroll.clientHeight / 3, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+  $('input, button, textarea', target)?.focus({ preventScroll: true });
+}
+
+function setSaving(isSaving) {
+  profile.saving = isSaving;
+  const save = $('[data-profile-save]');
+  if (isSaving) {
+    save.disabled = true;
+    save.replaceChildren(make('span', 'spinner'), 'Saving…');
+  }
+  profileScroll().inert = isSaving;
+  for (const tab of $$('[data-profile-tab]')) tab.disabled = isSaving;
+  if (!isSaving) updateProfileChrome();
+}
+
+async function saveProfile() {
+  if (!canSave()) return;
+  profile.banner = null;
+  profile.errors = checkBeforeSave();
+  if (Object.keys(profile.errors).length) {
+    profile.tab = 'edit';
+    renderProfile();
+    scrollToFirstProblem();
+    return;
+  }
+
+  setSaving(true);
+  const body = profilePayload();
+  const firstSave = profile.mode === 'setup';
+  const result = firstSave
+    ? await api('/api/profile', { method: 'POST', body: { email: signUp.email, password: signUp.password, profile: body } })
+    : await api('/api/profile', { method: 'PUT', body: { profile: body } });
+  setSaving(false);
+  if (result.sessionRejected) return;
+
+  if (result.ok && (!firstSave || saveSession(result.data.studentId))) {
+    if (firstSave) {
+      // The plain password is dropped the moment the account exists (N9).
+      signUp.password = '';
+      signUp.email = '';
+      profile.mode = 'edit';
+    }
+    profile.savedGender = profile.values.gender;
+    profile.loadedFor = readSession();
+    // From now on the server has these photos; later saves point at them instead of sending them again.
+    let extra = 0;
+    profile.photos = profile.photos.map((photo, frame) => {
+      if (photo?.state !== 'ready') return null;
+      if (frame === 0) return { ...photo, data: { keep: 'main' } };
+      extra += 1;
+      return { ...photo, data: { keep: extra } };
+    });
+    profile.tab = 'edit';
+    deck.cards = [];
+    // Screen 2 → Screen 3 after a save (design.md, Navigation); the deck reloads with the saved preference (R15).
+    openShell('deck');
+    return;
+  }
+
+  if (result.status === 400 && result.data.errors) {
+    profile.errors = result.data.errors;
+    if (result.data.message === profileMessages.photo) profile.banner = { text: profileMessages.photo };
+    profile.tab = 'edit';
+    renderProfile();
+    scrollToFirstProblem();
+    return;
+  }
+  if (result.data.error === 'email_taken') {
+    profile.banner = { text: result.data.message, action: { label: 'Log in', onClick: () => goToLogIn(signUp.email) } };
+  } else {
+    profile.banner = { text: profileMessages.saveFailed, action: { label: 'Retry', onClick: saveProfile } };
+  }
+  profile.tab = 'edit';
+  renderProfile();
+  profileScroll().scrollTop = 0;
+}
+
+// ---------- Screen 2: wiring ----------
+
+function trapFocus(event, container) {
+  const focusable = $$('button:not(:disabled), a[href], input:not([type="file"]), select, textarea', container)
+    .filter((element) => element.offsetParent !== null);
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function wireProfile() {
+  $('[data-start-setup]').addEventListener('click', startSetup);
+  $('[data-profile-save]').addEventListener('click', saveProfile);
+
+  const tabs = $$('[data-profile-tab]');
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      profile.tab = tab.dataset.profileTab;
+      renderProfile();
+      profileScroll().scrollTop = 0;
+    });
+    // Arrow keys move between Edit and Preview, as in any tab list.
+    tab.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const next = tabs[(tabs.indexOf(tab) + 1) % tabs.length];
+      next.click();
+      next.focus();
+    });
+  }
+
+  const input = $('[data-photo-input]');
+  input.addEventListener('change', () => {
+    const [file] = input.files;
+    // Cleared at once, so picking the same file again still fires a change.
+    input.value = '';
+    if (file) photoPicked(file);
+  });
+
+  sheetLayer().addEventListener('click', (event) => {
+    if (event.target === sheetLayer()) closeSheet();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (!sheetLayer().hidden) {
+      if (event.key === 'Escape') closeSheet();
+      else if (event.key === 'Tab') trapFocus(event, sheetLayer());
+      return;
+    }
+    if (!pickerScreen().hidden) {
+      if (event.key === 'Escape') closeInterestPicker(false);
+      else if (event.key === 'Tab') trapFocus(event, pickerScreen());
+    }
+  });
+}
+
 // ---------- Start ----------
 
 function start() {
@@ -1352,6 +2808,7 @@ function start() {
   wireTabs();
   wireSwipeButtons();
   wireMatchModal();
+  wireProfile();
 
   // A stored id goes straight to the deck; the deck route itself rejects an id it does not know,
   // which clears LocalStorage and returns to Screen 1.

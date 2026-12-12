@@ -24,6 +24,10 @@ node --env-file=.env server/db/create-tables.js
 node --env-file=.env seed/seed.js
 npm start                   # http://localhost:3000
 ```
+Before each Demo Night rehearsal, reset the demo account (its swipes, view logs and profile; nothing else):
+```
+node --env-file=.env seed/seed.js --reset-demo
+```
 Log in as `202400000@students.asu.edu.jo` with the `SEED_DEMO_PASSWORD` value. Test at a phone width (Chrome DevTools, 390 px).
 
 ## Test it

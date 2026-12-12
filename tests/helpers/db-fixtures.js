@@ -42,21 +42,22 @@ export async function addStudent(db, {
   major = 'Computer Science',
   buddyPreference = 'Study',
   freeBlocks = [],
+  email = `${randomBytes(4).readUInt32BE()}${Date.now()}@students.asu.edu.jo`,
+  birthday = null,
 } = {}) {
   const id = createId('STU');
   await db.query(
     `INSERT INTO students (
        id, email, password_hash, first_name, last_name, major, academic_year, buddy_preference,
        gender, gender_preference, whatsapp_number, main_photo, extra_photos, prompts,
-       instagram_handle, discord_handle, x_handle, schedule_blocks
+       instagram_handle, discord_handle, x_handle, schedule_blocks, birthday
      ) VALUES ($1, $2, 'salt:hash', $3, 'Student', $4, 'First Year', $5, $6, $7, '962790000000',
        'data:image/jpeg;base64,AA==', ARRAY['data:image/jpeg;base64,AA=='], $8,
-       'insta_handle', 'discord_handle', 'x_handle', $9)`,
+       'insta_handle', 'discord_handle', 'x_handle', $9, $10)`,
     [
-      id, `${randomBytes(4).readUInt32BE()}${Date.now()}@students.asu.edu.jo`, firstName, major,
-      buddyPreference, gender, genderPreference,
+      id, email, firstName, major, buddyPreference, gender, genderPreference,
       JSON.stringify([{ question: 'Ask me about…', answer: 'Tests.' }]),
-      Array.from({ length: 25 }, (_, cell) => freeBlocks.includes(cell)),
+      Array.from({ length: 25 }, (_, cell) => freeBlocks.includes(cell)), birthday,
     ],
   );
   return id;

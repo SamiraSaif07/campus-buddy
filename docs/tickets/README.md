@@ -21,7 +21,7 @@ Log in as the demo account, see the deck, swipe, and have every swipe count.
 6. **06 Swipe card screen:** see the top of each card, with Pass and Connect.
 7. **07 Swipe recording:** swipe, count toward the cap, no duplicates.
 
-## Phase 3 — Matches, buddies and the card scroll
+## Phase 3 — Matches, buddies and the card scroll (done)
 
 A mutual like opens the match, every match stays reachable, and the card shows everything below the top.
 
@@ -40,7 +40,7 @@ New students can create a profile and everyone can edit theirs.
 13. **13 Birthday tag trigger** (would be sad to cut, but could).
 14. **14 Demo reset script:** a `--reset-demo` flag on the seed script that clears only the demo account's swipes and view logs and re-inserts its pre-liked swipes, for Demo Night rehearsals (decided 2026-12-12).
 
-Until Phase 4 is merged, the sign-up path ends at the Verified view: "Set up my profile" and the Me tab open a placeholder, because Screen 2 does not exist yet. Log-in as the demo account is the path to test.
+With Phase 4, "Set up my profile" on the Verified view opens Screen 2 in first-time setup (no tab bar), and the Me tab opens the editor for a saved profile.
 
 ## When is a phase done
 

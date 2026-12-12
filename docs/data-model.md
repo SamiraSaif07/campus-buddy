@@ -14,7 +14,7 @@ Three nouns: Student, View Log, Swipe. A Match is not stored; it is derived from
 * `whatsapp_number`: required; exactly 12 digits, digits only, stored as `962` plus the 9-digit Jordanian mobile number (e.g., `962791234567`). Screen 2 shows a fixed +962 and the student types the rest. Withheld until a mutual match (N4).
 * `main_photo`: required; the photo picked from the student's gallery, shrunk in the browser and stored as a WebP or JPEG data URL of at most 100 KB (R3, N6).
 * `extra_photos`: required; 1 to 3 photos in the same format, shown in the card's zig-zag (R14). The first is required; the other two are optional.
-* `gender`: required; one value from the Gender Options list. Used only by the R15 filter; never displayed on a card.
+* `gender`: required; one value from the Gender Options list. Used only by the R15 filter; never displayed on a card. Locked after the first save of Screen 2 (decided 2026-12-12).
 * `gender_preference`: required; `Only Girls`, `Only Boys`, or `Both`. Defaults to the student's own gender (`Female` → `Only Girls`, `Male` → `Only Boys`). A student may choose only their own gender's option or `Both`.
 * `prompts`: required; 1 to 3 objects `{ question, answer }`. `question` is one of the prompts in `prompts.md`, used at most once per profile; `answer` is at most 150 characters.
 * `mbti`: optional; one of the 16 types in the MBTI Types list.

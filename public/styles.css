@@ -286,8 +286,6 @@ button { cursor: pointer; }
 
 .shell-main { flex: 1; min-height: 0; position: relative; }
 
-.placeholder-panel { padding: 20px 22px; }
-
 .tab-bar {
   flex: none;
   height: calc(var(--tab-height) + env(safe-area-inset-bottom));
@@ -859,4 +857,416 @@ a.button { text-decoration: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .card-strip-inner { transition: none; }
+}
+
+/* ---------- Birthday tag (ticket 13) ---------- */
+
+/* On the main photo, top left. Coral with a charcoal label, as every label on coral (design.md, Contrast rules). */
+.bday-tag {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: var(--charcoal);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(30, 30, 30, 0.18);
+  transform: rotate(-3deg);
+}
+
+/* ---------- Screen 2: the 'Me' profile (tickets 11 and 12) ---------- */
+
+/* First-time setup has no tab bar: no deck or buddy list exists yet (design.md, Navigation). */
+.shell.is-setup .tab-bar { display: none; }
+
+.profile { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+.profile-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 4px;
+}
+.profile-title { margin: 0; flex: 1; min-width: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.shell.is-setup .profile-title { font-size: 24px; }
+.profile-save { width: auto; min-height: 48px; padding: 8px 26px; font-size: 18px; }
+
+/* Edit | Preview: a hairline track with a coral bar under the active half (Figma, Screen 2). */
+.segmented {
+  flex: none;
+  margin: 2px 16px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 3px solid #E6DFD5;
+}
+.segment {
+  position: relative;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.segment[aria-selected="true"] { color: var(--charcoal); font-weight: 700; }
+.segment[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--coral);
+}
+
+.profile-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.profile-cards { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 28px; }
+
+.profile-card {
+  background: var(--white);
+  border-radius: var(--radius-card);
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.profile-card.is-invalid { box-shadow: 0 0 0 2px var(--coral-text); }
+.profile-card-skeleton { padding: 0; background: var(--placeholder); animation: pulse 1.3s ease-in-out infinite; }
+.profile-card-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.profile-card-lead { margin: -6px 0 0; color: var(--muted); font-size: 15px; }
+
+.profile-progress { padding: 18px 16px; gap: 12px; }
+.progress-row { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; font-size: 15px; }
+.progress-track { height: 10px; border-radius: 999px; background: var(--cream); overflow: hidden; }
+.progress-bar { height: 100%; width: 0; border-radius: 999px; background: var(--coral); transition: width 0.25s ease; }
+
+/* The photo wall: four slightly tilted frames hung like photos on a wall (Figma, Screen 2). */
+.photo-wall { position: relative; aspect-ratio: 604 / 800; margin: 4px -4px 0; }
+.photo-frame { position: absolute; }
+.frame-main { left: 1%; top: 5%; width: 59%; height: 60%; transform: rotate(-4deg); }
+.frame-second { left: 63%; top: 4%; width: 37%; height: 33%; transform: rotate(5deg); }
+.frame-circle { left: 62%; top: 42%; width: 39%; aspect-ratio: 1; }
+.frame-rect { left: 11%; top: 70%; width: 46%; height: 28%; transform: rotate(4deg); }
+.frame-pick {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 5px solid var(--white);
+  border-radius: 20px;
+  background: #EAD3C3;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px rgba(30, 30, 30, 0.14);
+}
+.frame-second .frame-pick { background: #D5E8DF; }
+.frame-circle .frame-pick { border-radius: 50%; background: #EADDCF; }
+.frame-pick img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.frame-pick.is-empty-required { border-style: solid; }
+/* Optional frames are dashed, with a + and no label, until a photo fills them. */
+.frame-pick.is-empty { border: 2px dashed #C9BFB2; background: var(--cream); box-shadow: none; }
+.frame-plus { width: 34px; height: 34px; color: var(--charcoal); }
+.photo-frame.is-invalid .frame-pick { border-color: var(--coral-text); border-style: solid; border-width: 3px; }
+.frame-busy { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px; font-size: 13px; font-weight: 700; text-align: center; }
+.frame-badge {
+  position: absolute;
+  top: -12px;
+  left: -10px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+  box-shadow: 2px 3px 0 rgba(30, 30, 30, 0.22);
+}
+.badge-coral { background: var(--coral); color: var(--charcoal); transform: rotate(-8deg); }
+.badge-sage { background: var(--sage); color: var(--charcoal); left: 6px; top: -16px; }
+.frame-remove {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--coral-text);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(30, 30, 30, 0.16);
+}
+.frame-remove .icon { width: 20px; height: 20px; }
+.frame-circle .frame-remove { right: -4px; bottom: 2%; }
+
+/* Basics, Campus & schedule */
+.field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field-pair .field { min-width: 0; }
+.choice-row { display: grid; gap: 10px; }
+.choice-row-2 { grid-template-columns: 1fr 1fr; }
+.choice-row-3 { grid-template-columns: repeat(3, 1fr); }
+.choice-row.is-invalid .choice { border-color: var(--coral-text); }
+.choice {
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1.5px solid #E1D9CE;
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 16px;
+  font-weight: 500;
+}
+.choice[aria-checked="true"] { background: var(--sage); border: 2.5px solid var(--charcoal); font-weight: 700; }
+.choice:disabled { cursor: default; }
+.choice:disabled:not([aria-checked="true"]) { color: #9A938B; background: #F7F4F0; }
+
+.picker-rows { display: flex; flex-direction: column; border-top: 1px solid #EEE8DF; }
+.picker-row-wrap { border-bottom: 1px solid #EEE8DF; padding-bottom: 2px; }
+.picker-row-wrap .field-error { margin: -2px 0 8px 60px; }
+.picker-row {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+}
+.picker-row.is-invalid .row-label { color: var(--coral-text); }
+.row-icon {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--cream);
+  display: grid;
+  place-items: center;
+}
+.row-icon .icon { width: 20px; height: 20px; }
+.row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.row-label { font-weight: 700; font-size: 16px; }
+.row-value { color: var(--muted); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-value.is-empty { font-style: normal; color: #8A837B; }
+.row-chevron { width: 20px; height: 20px; flex: none; }
+
+/* The editable 5×5 grid reuses the card grid's layout with tappable cells. */
+.edit-grid { margin: 0 -5px; }
+.edit-grid .free-corner { width: 78px; }
+.edit-grid th.free-time { font-size: 12px; }
+.edit-grid td:not(.free-corner) { height: 44px; padding: 0; border: 0; background: none; }
+.grid-toggle {
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid #E6DFD5;
+  border-radius: 10px;
+  background: var(--white);
+  display: grid;
+  place-items: center;
+}
+.grid-toggle.is-free { background: var(--sage); border-color: var(--sage); }
+.grid-counter { margin: 4px 0 0; font-weight: 700; font-size: 15px; }
+
+/* Prompts and Interests */
+.spot-illustration {
+  height: 136px;
+  border-radius: 20px;
+  background: var(--cream);
+  display: grid;
+  place-items: center;
+}
+/* Sticker heights follow the Figma at 390px: about 115px over Prompts, 125px over Interests. */
+.spot-art { width: auto; max-width: 90%; object-fit: contain; display: block; -webkit-user-drag: none; }
+.spot-prompts .spot-art { height: 115px; }
+.spot-interests { height: 150px; }
+.spot-interests .spot-art { height: 128px; }
+.card-heading-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.card-count { font-weight: 700; font-size: 16px; }
+
+.prompt-list { display: flex; flex-direction: column; gap: 12px; }
+.prompt-item {
+  position: relative;
+  padding: 16px 52px 16px 16px;
+  border-radius: 20px;
+  background: var(--cream);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prompt-item .prompt-answer { font-size: 17px; }
+.prompt-edit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  display: grid;
+  place-items: center;
+}
+.prompt-edit .icon { width: 20px; height: 20px; }
+.prompt-add {
+  min-height: 60px;
+  padding: 10px 18px;
+  border: 2px dashed #D8CFC2;
+  border-radius: 20px;
+  background: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 17px;
+}
+.prompt-add.is-required { background: #FBF6F0; }
+.prompt-add-icon { width: 22px; height: 22px; }
+
+.pill-empty { width: 110px; border: 2px dashed #D8CFC2; background: var(--white); }
+.edit-interests { border-width: 2.5px; font-size: 18px; min-height: 56px; }
+
+/* Contact & socials */
+.phone-combo {
+  display: flex;
+  border: 1.5px solid #E1D9CE;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--white);
+}
+.phone-combo:focus-within { border-color: var(--charcoal); }
+.phone-combo.is-invalid { border: 2px solid var(--coral-text); }
+.phone-prefix {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  background: var(--cream);
+  border-right: 1.5px solid #E1D9CE;
+  font-weight: 700;
+  font-size: 17px;
+}
+.phone-icon { width: 20px; height: 20px; }
+.phone-input { flex: 1; min-width: 0; min-height: 52px; padding: 12px 14px; border: 0; background: none; font-size: 17px; letter-spacing: 0.04em; }
+.phone-input:focus { outline: none; }
+.social-field { display: grid; grid-template-columns: 42px 1fr; gap: 12px; align-items: end; }
+.social-field .row-icon { margin-bottom: 5px; }
+
+/* Preview: the deck's own card, scrolling with the page instead of inside itself. */
+.preview-wrap { padding: 12px 14px 28px; }
+.preview-lead { margin: 0 4px 14px; color: var(--muted); font-size: 15px; }
+.card.card-inline { position: relative; inset: auto; overflow: visible; touch-action: auto; user-select: text; will-change: auto; }
+.card.card-inline .card-photo { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.card.card-inline .card-body { padding-bottom: 24px; }
+.card.card-inline .card-strip { display: none; }
+
+/* ---------- Screen 2 pickers ---------- */
+
+.sheet-layer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100%;
+  max-width: 420px;
+  transform: translateX(-50%);
+  z-index: 40;
+  background: rgba(30, 30, 30, 0.35);
+  display: flex;
+  align-items: flex-end;
+}
+.sheet {
+  width: 100%;
+  max-height: 88%;
+  background: var(--white);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  display: flex;
+  flex-direction: column;
+}
+.sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 16px 14px 8px 20px; }
+.sheet-title { margin: 0; font-size: 21px; font-weight: 700; }
+.sheet-close { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--cream); display: grid; place-items: center; }
+.sheet-close .icon { width: 20px; height: 20px; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+.sheet-foot { flex: none; display: flex; gap: 10px; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid #EEE8DF; }
+.sheet-foot .button-outline { flex: 0 0 auto; width: auto; padding: 12px 22px; }
+.sheet-subtitle { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--muted); }
+.sheet-options { display: grid; gap: 8px; }
+.sheet-options-4 { grid-template-columns: repeat(4, 1fr); }
+.sheet-option {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid #E1D9CE;
+  border-radius: 14px;
+  background: var(--white);
+  text-align: left;
+  font-size: 16px;
+}
+.sheet-options-4 .sheet-option { text-align: center; padding: 10px 4px; font-weight: 600; }
+.sheet-option[aria-checked="true"], .sheet-option[aria-pressed="true"] { background: var(--sage); border: 2.5px solid var(--charcoal); font-weight: 700; }
+/* Already-used prompts stay in the list, greyed out. */
+.sheet-option:disabled { color: #9A938B; background: #F7F4F0; border-style: dashed; cursor: default; }
+select.input { appearance: auto; }
+.prompt-chosen { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--cream); font-weight: 700; }
+.prompt-chosen.is-invalid { box-shadow: 0 0 0 2px var(--coral-text); }
+.prompt-answer-input { min-height: 104px; resize: vertical; font: inherit; line-height: 1.45; }
+.answer-counter { margin: -6px 0 0; text-align: right; font-size: 14px; font-weight: 600; color: var(--muted); }
+/* At 150 the counter turns coral-coloured text (#B4441C, design.md) and typing stops. */
+.answer-counter.is-full { color: var(--coral-text); }
+.prompt-groups { display: flex; flex-direction: column; gap: 8px; }
+
+/* The full-screen Interests picker (Figma, Interests picker). */
+.picker-screen {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100%;
+  max-width: 420px;
+  transform: translateX(-50%);
+  z-index: 45;
+  background: var(--cream);
+  display: flex;
+  flex-direction: column;
+}
+.picker-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 16px 6px 8px; }
+.picker-close { width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; }
+.picker-close .icon { width: 26px; height: 26px; }
+.picker-title { margin: 0; flex: 1; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.picker-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.picker-body .spot-illustration { background: none; height: 150px; }
+.picker-body .spot-picker .spot-art { height: 136px; }
+.picker-lead { margin: 0; font-size: 18px; line-height: 1.5; }
+.picker-full { font-weight: 600; }
+.picker-section { display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; border-bottom: 1.5px solid #E6DFD5; }
+.picker-section:last-child { border-bottom: 0; }
+.picker-subtitle { margin: 0; font-size: 21px; font-weight: 700; }
+.picker-section:first-of-type .picker-subtitle { font-size: 18px; }
+.pick-chip { border: 0; }
+.tag-option {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1.5px solid #E1D9CE;
+  border-radius: 999px;
+  background: var(--white);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.tag-mark { font-weight: 700; font-size: 18px; line-height: 1; }
+.tag-option.is-picked { background: var(--sage); border: 2.5px solid var(--charcoal); font-weight: 700; }
+.tag-option.is-dimmed { opacity: 0.45; cursor: default; }
+.picker-foot { flex: none; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+.picker-foot .button { min-height: 58px; font-size: 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-bar { transition: none; }
+  .profile-card-skeleton { animation: none; }
 }

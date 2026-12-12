@@ -17,7 +17,7 @@ export const profiles = [
     favouriteSpot: 'IT Faculty Lab',
     whatsappNumber: '962700000001',
     mainPhoto: '01-main.jpg',
-    extraPhotos: ['01-extra-1.jpg', '01-extra-2.jpg'],
+    extraPhotos: ['01-extra-1.jpg', '03-extra-2.jpg', '10-extra-3.jpg'],
     prompts: [
       { question: 'The class I\'d happily explain to anyone is…', answer: 'Data structures. Give me a whiteboard and I will draw linked lists all day.' },
       { question: 'My ideal study session looks like…', answer: 'A quiet corner, one hard problem and someone to argue about the solution with.' },
@@ -41,7 +41,7 @@ export const profiles = [
     instagramHandle: 'lina.codes.cb',
     discordHandle: 'lina.haddad',
     mainPhoto: '02-main.jpg',
-    extraPhotos: ['02-extra-1.jpg', '02-extra-2.jpg'],
+    extraPhotos: ['02-extra-1.jpg', '01-extra-1.jpg'],
     prompts: [
       { question: 'I\'m looking for a buddy to help me survive…', answer: 'the first programming courses without panicking.' },
       { question: 'A study habit I swear by is…', answer: 'an hour of practice problems, a snack, then explaining them to each other.' },
@@ -85,7 +85,7 @@ export const profiles = [
     whatsappNumber: '962700000004',
     instagramHandle: 'tala.draws.cb',
     mainPhoto: '04-main.jpg',
-    extraPhotos: ['04-extra-1.jpg', '04-extra-2.jpg'],
+    extraPhotos: ['19-extra-2.jpg', '10-extra-3.jpg', '06-extra-1.jpg'],
     prompts: [
       { question: 'Outside of class, you\'ll find me…', answer: 'sketching strangers’ coffee cups and hunting for good light.' },
       { question: 'The song I have on repeat right now is…', answer: 'whatever matches my mood. This week it is mostly soft instrumentals.' },
@@ -109,7 +109,7 @@ export const profiles = [
     discordHandle: 'dana.qasem',
     xHandle: 'danaqasem_cb',
     mainPhoto: '05-main.jpg',
-    extraPhotos: ['05-extra-1.jpg'],
+    extraPhotos: ['10-extra-3.jpg'],
     prompts: [
       { question: 'A hobby I want to get better at this semester is…', answer: 'film photography. I still forget to check the light.' },
     ],
@@ -154,7 +154,7 @@ export const profiles = [
     whatsappNumber: '962700000007',
     discordHandle: 'noor.awad',
     mainPhoto: '07-main.jpg',
-    extraPhotos: ['07-extra-1.jpg', '07-extra-2.jpg'],
+    extraPhotos: ['03-extra-2.jpg', '10-extra-2.jpg'],
     prompts: [
       { question: 'My unpopular opinion about campus life is…', answer: 'the quiet library hours are the best part of campus.' },
       { question: 'A movie or series I could rewatch forever is…', answer: 'any old classic adaptation with a patient narrator.' },
@@ -175,7 +175,7 @@ export const profiles = [
     favouriteSpot: 'IT Faculty Lab',
     whatsappNumber: '962700000008',
     mainPhoto: '08-main.jpg',
-    extraPhotos: ['08-extra-1.jpg'],
+    extraPhotos: ['02-extra-1.jpg', '01-extra-1.jpg'],
     prompts: [
       { question: 'The class I\'d happily explain to anyone is…', answer: 'neural networks, if you let me start with a drawing.' },
       { question: 'A game, app or podcast I can\'t stop talking about is…', answer: 'a podcast about how puzzle games are designed.' },
@@ -196,7 +196,7 @@ export const profiles = [
     favouriteSpot: 'Deanship Courtyard',
     whatsappNumber: '962700000009',
     mainPhoto: '09-main.jpg',
-    extraPhotos: ['09-extra-1.jpg', '09-extra-2.jpg'],
+    extraPhotos: ['03-extra-2.jpg', '02-extra-2.jpg'],
     prompts: [
       { question: 'Ask me about…', answer: 'the fantasy series I am rereading. Bring snacks, it is long.' },
       { question: 'A book I\'d recommend to a friend is…', answer: 'a story where the library is secretly alive.' },
@@ -238,7 +238,7 @@ export const profiles = [
     favouriteSpot: 'Main Library',
     whatsappNumber: '962700000011',
     mainPhoto: '11-main.jpg',
-    extraPhotos: ['11-extra-1.jpg'],
+    extraPhotos: ['02-extra-2.jpg'],
     prompts: [
       { question: 'A study habit I swear by is…', answer: 'writing tomorrow’s three tasks before I close my books.' },
       { question: 'A small win I\'m proud of this year is…', answer: 'finishing a full budgeting project a week early.' },
@@ -282,7 +282,7 @@ export const profiles = [
     instagramHandle: 'omar.zaid.cb',
     discordHandle: 'omarzaid',
     mainPhoto: '13-main.jpg',
-    extraPhotos: ['13-extra-1.jpg', '13-extra-2.jpg'],
+    extraPhotos: ['01-extra-1.jpg', '09-extra-1.jpg'],
     prompts: [
       { question: 'The class I\'d happily explain to anyone is…', answer: 'Intro programming. Loops make sense once you trace them by hand.' },
       { question: 'Ask me about…', answer: 'my football team and why we still believe in them.' },
@@ -303,7 +303,7 @@ export const profiles = [
     favouriteSpot: 'IT Faculty Lab',
     whatsappNumber: '962700000014',
     mainPhoto: '14-main.jpg',
-    extraPhotos: ['14-extra-1.jpg'],
+    extraPhotos: ['14-extra-1.jpg', '09-extra-1.jpg'],
     prompts: [
       { question: 'A study habit I swear by is…', answer: 'solving every bug by explaining it out loud to whoever is nearby.' },
     ],
@@ -323,7 +323,7 @@ export const profiles = [
     favouriteSpot: 'Engineering Building Cafe',
     whatsappNumber: '962700000015',
     mainPhoto: '15-main.jpg',
-    extraPhotos: ['15-extra-1.jpg', '15-extra-2.jpg'],
+    extraPhotos: ['11-extra-1.jpg', '10-extra-2.jpg'],
     prompts: [
       { question: 'I\'m looking for a buddy to help me survive…', answer: 'statics and thermodynamics in the same week.' },
       { question: 'The best thing to grab between lectures is…', answer: 'a falafel sandwich and a cold juice.' },
@@ -344,7 +344,7 @@ export const profiles = [
     favouriteSpot: 'Engineering Building Cafe',
     whatsappNumber: '962700000016',
     mainPhoto: '16-main.jpg',
-    extraPhotos: ['16-extra-1.jpg'],
+    extraPhotos: ['14-extra-1.jpg'],
     prompts: [
       { question: 'My ideal study session looks like…', answer: 'two hours, one topic and a short walk afterwards.' },
       { question: 'Something that always makes my day is…', answer: 'a long ride on an empty road.' },
@@ -365,7 +365,7 @@ export const profiles = [
     favouriteSpot: '360 Square',
     whatsappNumber: '962700000017',
     mainPhoto: '17-main.jpg',
-    extraPhotos: ['17-extra-1.jpg', '17-extra-2.jpg'],
+    extraPhotos: ['17-extra-2.jpg', '12-extra-2.jpg'],
     prompts: [
       { question: 'A club or event at ASU I\'d love company for is…', answer: 'any event with a debate, so I have someone to cheer with.' },
       { question: 'The perfect free block (no class!) for me is…', answer: 'a long free block with a board game on the table.' },
@@ -407,7 +407,7 @@ export const profiles = [
     favouriteSpot: 'Deanship Courtyard',
     whatsappNumber: '962700000019',
     mainPhoto: '19-main.jpg',
-    extraPhotos: ['19-extra-1.jpg', '19-extra-2.jpg'],
+    extraPhotos: ['19-extra-1.jpg', '04-extra-1.jpg'],
     prompts: [
       { question: 'The song I have on repeat right now is…', answer: 'a slow instrumental track I am trying to learn by ear.' },
       { question: 'A movie or series I could rewatch forever is…', answer: 'a fantasy series about a mapmaker.' },
@@ -428,7 +428,7 @@ export const profiles = [
     favouriteSpot: 'Main Library',
     whatsappNumber: '962700000020',
     mainPhoto: '20-main.jpg',
-    extraPhotos: ['20-extra-1.jpg'],
+    extraPhotos: ['20-extra-1.jpg', '08-extra-1.jpg'],
     prompts: [
       { question: 'My comfort food after a long day is…', answer: 'whatever my family cooked that day.' },
       { question: 'A small win I\'m proud of this year is…', answer: 'passing a course I was sure would beat me.' },
