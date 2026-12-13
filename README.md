@@ -19,7 +19,7 @@
 
 | 1. Verified Campus Gate | 2. 5×5 Break Schedule | 3. Schedule-First Deck | 4. Mutual-Consent Reveal |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/welcome.png" alt="ASU Email Verification Gate" width="210"/> | <img src="docs/screenshots/schedule.png" alt="Weekly Lecture Break Grid" width="210"/> | <img src="docs/screenshots/deck.png" alt="Campus Buddy Discovery Deck" width="210"/> | <img src="docs/screenshots/match.png" alt="Buddy Found WhatsApp Reveal" width="210"/> |
+| <img src="docs/screenshots/welcome.jpeg" alt="ASU Email Verification Gate" width="210"/> | <img src="docs/screenshots/schedule-edit.jpeg" alt="Weekly Lecture Break Grid" width="210"/> | <img src="docs/screenshots/deck.jpeg" alt="Campus Buddy Discovery Deck" width="210"/> | <img src="docs/screenshots/match.jpeg" alt="Buddy Found WhatsApp Reveal" width="210"/> |
 
 ---
 
@@ -57,14 +57,32 @@ Unlike single-user AI utilities that can be opened immediately to the public int
 * **Database:** PostgreSQL (Neon DB)
 
 ### Run Locally in 3 Steps
-```bash
-# 1. Clone and install dependencies
-git clone [https://github.com/SamiraSaif07/campus-buddy.git](https://github.com/SamiraSaif07/campus-buddy.git)
-cd campus-buddy
-npm install
 
-# 2. Configure your .env file (DATABASE_URL) and seed demo profiles
-node --env-file=.env seed/seed.js --reset-demo
+1. **Clone the repository and install dependencies:**
+   `git clone https://github.com/SamiraSaif07/campus-buddy.git && cd campus-buddy && npm install`
 
-# 3. Start the local server (recommended viewport: 390px mobile view)
-npm start
+2. **Configure `.env` (`DATABASE_URL` — see `.env.example`) and seed demo profiles:**
+   `node --env-file=.env seed/seed.js --reset-demo`
+
+3. **Start the local server** (open `http://localhost:3000` in a `390px` mobile viewport):
+   `npm start`
+
+> **Demo Login Credentials:**  
+> * **Email:** `202400000@students.asu.edu.jo` *(or sign up with any `@students.asu.edu.jo` email)*  
+> * **Password:** `CampusDemo2026` 
+> * **Tip:** Swipe right on **Lina Haddad** or **Dana Qasem** to trigger the **`Buddy found!`** mutual-match reveal.
+
+---
+
+## 📂 Project Documentation
+
+* [`docs/plan.md`](docs/plan.md) — Architecture & 4-phase engineering breakdown
+* [`docs/brief.md`](docs/brief.md) — Problem statement, personas, and safety principles
+* [`docs/progress.md`](docs/progress.md) — Build log & test verification milestones
+* [`docs/future-work.md`](docs/future-work.md) — V2 roadmap (Hackathon Team-Finder, Faculty Study Halls, Office Hours Directory)
+
+---
+
+<div align="center">
+  <sub>Built with ❤️ by <strong>Samira Saif</strong> during the <strong>IEEE WIE Jordan Section Mentorship Program (2026)</strong>.</sub>
+</div>
