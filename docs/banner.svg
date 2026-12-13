@@ -1,0 +1,40 @@
+<svg width="1200" height="320" viewBox="0 0 1200 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="1200" height="320" rx="24" fill="#F7F3EB"/>
+  <rect x="1.5" y="1.5" width="1197" height="317" rx="22.5" stroke="#E5DEC9" stroke-width="3"/>
+
+  <!-- Subtle decorative grid dots (right side) -->
+  <g opacity="0.35" fill="#B7D5C8">
+    <circle cx="960" cy="70" r="6"/><circle cx="1000" cy="70" r="6"/><circle cx="1040" cy="70" r="6"/><circle cx="1080" cy="70" r="6"/><circle cx="1120" cy="70" r="6"/>
+    <circle cx="960" cy="110" r="6"/><circle cx="1000" cy="110" r="6"/><circle cx="1040" cy="110" r="6"/><circle cx="1080" cy="110" r="6"/><circle cx="1120" cy="110" r="6"/>
+    <circle cx="960" cy="150" r="6"/><circle cx="1000" cy="150" r="6"/><circle cx="1040" cy="150" r="6"/><circle cx="1080" cy="150" r="6"/><circle cx="1120" cy="150" r="6"/>
+    <circle cx="960" cy="190" r="6"/><circle cx="1000" cy="190" r="6"/><circle cx="1040" cy="190" r="6"/><circle cx="1080" cy="190" r="6"/><circle cx="1120" cy="190" r="6"/>
+    <circle cx="960" cy="230" r="6"/><circle cx="1000" cy="230" r="6"/><circle cx="1040" cy="230" r="6"/><circle cx="1080" cy="230" r="6"/><circle cx="1120" cy="230" r="6"/>
+  </g>
+
+  <!-- Campus Buddy Overlapping Circles Logo -->
+  <circle cx="125" cy="135" r="44" fill="#E07A5F"/>
+  <circle cx="185" cy="135" r="44" fill="#B7D5C8" fill-opacity="0.88"/>
+  <!-- Left Smiley -->
+  <circle cx="114" cy="127" r="4" fill="#1F2421"/>
+  <circle cx="132" cy="127" r="4" fill="#1F2421"/>
+  <path d="M112 141C116 147 129 147 134 141" stroke="#1F2421" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Right Smiley -->
+  <circle cx="178" cy="127" r="4" fill="#1F2421"/>
+  <circle cx="196" cy="127" r="4" fill="#1F2421"/>
+  <path d="M176 141C180 147 193 147 198 141" stroke="#1F2421" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Title & Tagline -->
+  <text x="265" y="132" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="54" font-weight="800" fill="#1F2421" letter-spacing="-1">Campus Buddy</text>
+  <text x="267" y="176" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="500" fill="#4A524D">Schedule-first, platonic study &amp; hangout matching for ASU students.</text>
+
+  <!-- Feature Pills -->
+  <rect x="265" y="206" width="235" height="38" rx="19" fill="#B7D5C8"/>
+  <text x="382.5" y="230" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="#1F2421">@students.asu.edu.jo Only</text>
+
+  <rect x="514" y="206" width="215" height="38" rx="19" fill="#FFFFFF" stroke="#1F2421" stroke-width="1.5"/>
+  <text x="621.5" y="230" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="600" fill="#1F2421">5×5 Lecture Break Grid</text>
+
+  <rect x="743" y="206" width="195" height="38" rx="19" fill="#E07A5F"/>
+  <text x="840.5" y="230" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Mutual-Consent Reveal</text>
+</svg>
