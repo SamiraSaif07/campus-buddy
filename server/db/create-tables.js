@@ -28,6 +28,11 @@ const statements = [
     schedule_blocks BOOLEAN[] NOT NULL CHECK (cardinality(schedule_blocks) = 25),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  // The secret the browser keeps in LocalStorage. Separate from id, because ids are shown to other
+  // students (deck, Buddies, photo links) and must never be enough to act as someone.
+  // Added with ALTER so a database created before this column gets it too; existing rows stay NULL
+  // until their next log-in.
+  `ALTER TABLE students ADD COLUMN IF NOT EXISTS session_token TEXT UNIQUE`,
   `CREATE TABLE IF NOT EXISTS daily_view_logs (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES students(id),

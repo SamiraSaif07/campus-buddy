@@ -7,7 +7,7 @@ import {
   academicYears, asuSpots, buddyPreferences, genders, interestGroups, interestTags, majorSuggestions,
   mbtiTypes, ownGenderPreference, promptGroups, promptQuestions,
 } from '../helpers/profile-lists.js';
-import { requireStudent } from '../helpers/session.js';
+import { createSessionToken, requireStudent } from '../helpers/session.js';
 import { isStudentEmail } from './sign-up-and-log-in.js';
 
 // Screen 2: the profile form (ticket 11) and its photo check (ticket 12).
@@ -278,17 +278,18 @@ export async function createProfile(db, { email, password, profile }) {
 
   const id = createId('STU');
   const passwordHash = await hashPassword(password);
-  const placeholders = editableColumns.map((_, index) => `$${index + 4}`).join(', ');
+  const sessionToken = createSessionToken();
+  const placeholders = editableColumns.map((_, index) => `$${index + 5}`).join(', ');
   // ON CONFLICT turns a second tab racing the same sign-up into a clean "already has an account".
   const result = await db.query(
-    `INSERT INTO students (id, email, password_hash, ${editableColumns.join(', ')})
-     VALUES ($1, $2, $3, ${placeholders})
+    `INSERT INTO students (id, email, password_hash, session_token, ${editableColumns.join(', ')})
+     VALUES ($1, $2, $3, $4, ${placeholders})
      ON CONFLICT (email) DO NOTHING
      RETURNING id`,
-    [id, email, passwordHash, ...columnValues(checked.values)],
+    [id, email, passwordHash, sessionToken, ...columnValues(checked.values)],
   );
   if (result.rowCount === 0) return { status: 'email_taken', errors: { email: messages.emailTaken } };
-  return { status: 'created', studentId: id };
+  return { status: 'created', studentId: id, sessionToken };
 }
 
 // Must run inside a transaction the caller opens: the row lock keeps two saves from interleaving.
@@ -358,7 +359,7 @@ router.post('/api/profile', async (req, res) => {
       return res.status(409).json({ error: 'email_taken', message: messages.emailTaken, errors: result.errors });
     }
     if (result.status === 'invalid') return invalid(res, result.errors);
-    return res.status(201).json({ studentId: result.studentId });
+    return res.status(201).json({ studentId: result.studentId, sessionToken: result.sessionToken });
   } catch (error) {
     console.error('Profile create failed:', error.message || error.code);
     return res.status(500).json({ error: 'server_error', message: messages.saveFailed });

@@ -2,7 +2,11 @@
 // 10 and 13), Screen 4 (ticket 08) and Screen 5 (ticket 09).
 // The browser only shows what the server returns: no cap counting, overlap or match checks here.
 
-const sessionKey = 'asu_matcher_student_id';
+// The secret token proves who you are; the id is only used to show your own photo on Screen 4.
+const sessionKey = 'campus_buddy_session_token';
+const ownIdKey = 'campus_buddy_student_id';
+// Before Batch 1 the id itself was the session. It is no longer accepted, so it is cleared on start.
+const oldSessionKey = 'asu_matcher_student_id';
 const studentEmailPattern = /^\d+@students\.asu\.edu\.jo$/;
 const minPasswordLength = 8;
 const swipeThreshold = 90;
@@ -44,9 +48,20 @@ function readSession() {
   }
 }
 
-function saveSession(studentId) {
+function readOwnId() {
   try {
-    window.localStorage.setItem(sessionKey, studentId);
+    return window.localStorage.getItem(ownIdKey);
+  } catch (error) {
+    console.error('Could not read the saved student id:', error);
+    return null;
+  }
+}
+
+function saveSession(sessionToken, studentId) {
+  if (!sessionToken) return false;
+  try {
+    window.localStorage.setItem(sessionKey, sessionToken);
+    window.localStorage.setItem(ownIdKey, studentId ?? '');
     return true;
   } catch (error) {
     console.error('Could not save the session:', error);
@@ -57,6 +72,8 @@ function saveSession(studentId) {
 function clearSession() {
   try {
     window.localStorage.removeItem(sessionKey);
+    window.localStorage.removeItem(ownIdKey);
+    window.localStorage.removeItem(oldSessionKey);
   } catch (error) {
     console.error('Could not clear the session:', error);
   }
@@ -65,8 +82,8 @@ function clearSession() {
 // One place for every API call, so the session header and the "session rejected" rule never drift.
 async function api(path, { method = 'GET', body } = {}) {
   const headers = {};
-  const studentId = readSession();
-  if (studentId) headers['X-Student-Id'] = studentId;
+  const sessionToken = readSession();
+  if (sessionToken) headers['X-Session-Token'] = sessionToken;
   if (body) headers['Content-Type'] = 'application/json';
 
   let response;
@@ -344,7 +361,7 @@ function wireLogIn() {
     const result = await api('/api/log-in', { method: 'POST', body: { email: typedEmail, password: password.value } });
     setLoading(form, false);
 
-    if (result.ok && saveSession(result.data.studentId)) {
+    if (result.ok && saveSession(result.data.sessionToken, result.data.studentId)) {
       password.value = '';
       updateSubmit();
       openShell('deck');
@@ -965,7 +982,7 @@ function hero(details) {
   const viewerInitial = details?.viewer_first_name?.charAt(0).toUpperCase();
   const buddyInitial = match.firstName.charAt(0).toUpperCase();
   box.append(
-    avatar(readSession(), 'You', viewerInitial, 'hero-you'),
+    avatar(readOwnId(), 'You', viewerInitial, 'hero-you'),
     icon('high-five', 'high-five'),
     avatar(details ? match.id : null, match.firstName, buddyInitial, 'hero-buddy'),
   );
@@ -1572,6 +1589,8 @@ function updateProfileChrome() {
 function renderProfile() {
   const panel = $('[data-tab-panel="me"]');
   $('[data-profile-title]').textContent = profile.mode === 'setup' ? 'Set up your profile' : 'My profile';
+  // No account exists before the first save, so there is nothing to log out of or delete yet.
+  $('[data-account-menu]').hidden = profile.mode === 'setup';
   for (const tab of $$('[data-profile-tab]', panel)) {
     const active = tab.dataset.profileTab === profile.tab;
     tab.setAttribute('aria-selected', String(active));
@@ -2693,7 +2712,7 @@ async function saveProfile() {
   setSaving(false);
   if (result.sessionRejected) return;
 
-  if (result.ok && (!firstSave || saveSession(result.data.studentId))) {
+  if (result.ok && (!firstSave || saveSession(result.data.sessionToken, result.data.studentId))) {
     if (firstSave) {
       // The plain password is dropped the moment the account exists (N9).
       signUp.password = '';
@@ -2797,6 +2816,138 @@ function wireProfile() {
   });
 }
 
+// ---------- Me tab: account menu (Log out, Delete account, Send feedback) ----------
+
+const account = { config: null };
+
+// The feedback link comes from FEEDBACK_URL on the server; until it is set, the row stays hidden.
+async function loadAccountConfig() {
+  if (account.config) return account.config;
+  const result = await api('/api/config');
+  if (result.ok) account.config = result.data;
+  return result.data ?? {};
+}
+
+// Everything this browser held for the student goes, so the next person on it starts clean.
+function forgetLocalAccount() {
+  clearSession();
+  deck.cards = [];
+  Object.assign(profile, {
+    mode: 'edit', tab: 'edit', status: 'idle', saving: false, values: emptyProfileValues(),
+    photos: Array(photoFrames).fill(null), savedGender: '', errors: {}, banner: null, loadedFor: null,
+  });
+  setBuddyCount(0);
+  $('[data-buddies-content]').replaceChildren();
+}
+
+function logOut() {
+  closeSheet();
+  forgetLocalAccount();
+  showView('welcome');
+}
+
+function accountRow(label, className = '') {
+  const button = make('button', `sheet-option account-row ${className}`.trim(), label);
+  button.type = 'button';
+  return button;
+}
+
+async function openAccountMenu() {
+  const returnTo = $('[data-account-menu]');
+  const list = make('div', 'sheet-options');
+
+  const feedback = make('a', 'sheet-option account-row', 'Send feedback / Report a bug');
+  feedback.target = '_blank';
+  feedback.rel = 'noopener noreferrer';
+  feedback.hidden = true;
+
+  const logOutRow = accountRow('Log out');
+  logOutRow.dataset.autofocus = '';
+  logOutRow.addEventListener('click', logOut);
+
+  const deleteRow = accountRow('Delete account', 'account-row-danger');
+  deleteRow.addEventListener('click', () => openDeleteSheet(returnTo));
+
+  list.append(feedback, logOutRow, deleteRow);
+  openSheet('Account', list, null, returnTo);
+
+  const config = await loadAccountConfig();
+  if (config.feedback_url) {
+    feedback.href = config.feedback_url;
+    feedback.hidden = false;
+  }
+}
+
+function openDeleteSheet(returnTo) {
+  const intro = make('p', 'account-warning',
+    "This permanently deletes your profile, photos, swipes and buddies. Your buddies won't see your details anymore. This can't be undone.");
+
+  const field = make('div', 'field');
+  const label = make('label', 'field-label', 'Enter your Campus Buddy password to confirm');
+  label.htmlFor = 'delete-password';
+  const input = make('input', 'input');
+  input.id = 'delete-password';
+  input.type = 'password';
+  input.autocomplete = 'current-password';
+  input.dataset.autofocus = '';
+  field.append(label, input);
+
+  const banner = make('div', 'banner');
+  banner.setAttribute('role', 'alert');
+  banner.hidden = true;
+
+  const cancel = make('button', 'button button-outline', 'Cancel');
+  cancel.type = 'button';
+  cancel.addEventListener('click', closeSheet);
+
+  const footer = sheetFooter('Delete my account', () => send(), cancel);
+  const confirm = footer.lastElementChild;
+  confirm.classList.replace('button-primary', 'button-danger');
+  confirm.disabled = true;
+  input.addEventListener('input', () => {
+    confirm.disabled = !input.value;
+    markInvalid(input, false);
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && input.value) send();
+  });
+
+  async function send() {
+    if (confirm.disabled) return;
+    clearBanner(banner);
+    confirm.disabled = true;
+    cancel.disabled = true;
+    confirm.replaceChildren('Deleting…');
+
+    const result = await api('/api/account/delete', { method: 'POST', body: { password: input.value } });
+    if (result.sessionRejected) return;
+
+    if (result.ok) {
+      closeSheet();
+      forgetLocalAccount();
+      showView('welcome');
+      return;
+    }
+    confirm.replaceChildren('Delete my account');
+    cancel.disabled = false;
+    if (result.data.error === 'wrong_password') {
+      input.value = '';
+      markInvalid(input, true);
+      setBanner(banner, result.data.message);
+      input.focus();
+      return;
+    }
+    confirm.disabled = !input.value;
+    setBanner(banner, result.data.message || messages.network);
+  }
+
+  openSheet('Delete account?', [intro, field, banner], footer, returnTo);
+}
+
+function wireAccountMenu() {
+  $('[data-account-menu]').addEventListener('click', openAccountMenu);
+}
+
 // ---------- Start ----------
 
 function start() {
@@ -2810,7 +2961,15 @@ function start() {
   wireMatchModal();
   wireProfile();
 
-  // A stored id goes straight to the deck; the deck route itself rejects an id it does not know,
+  wireAccountMenu();
+
+  try {
+    window.localStorage.removeItem(oldSessionKey);
+  } catch (error) {
+    console.error('Could not clear the old session:', error);
+  }
+
+  // A stored token goes straight to the deck; the deck route itself rejects a token it does not know,
   // which clears LocalStorage and returns to Screen 1.
   if (readSession()) openShell('deck');
   else showView('welcome');

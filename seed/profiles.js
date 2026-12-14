@@ -182,7 +182,7 @@ export const profiles = [
     ],
     interestTags: ['💻 Coding', '🔬 Lab & research', '🎮 Gaming fan', '👽 Sci-fi books', '🎌 Anime', '🧩 Puzzles', '🎲 Board games', '♟️ Chess player'],
     freeBlocks: [2, 3, 7, 9, 13, 14, 17, 23],
-    likesDemo: false,
+    likesDemo: true,
   },
   {
     email: '202210073@students.asu.edu.jo',
@@ -276,7 +276,7 @@ export const profiles = [
     academicYear: 'Second Year',
     buddyPreference: 'Study',
     gender: 'Male',
-    genderPreference: 'Only Boys',
+    genderPreference: 'Both',
     favouriteSpot: 'IT Faculty Lab',
     whatsappNumber: '962700000013',
     instagramHandle: 'omar.zaid.cb',
@@ -288,8 +288,8 @@ export const profiles = [
       { question: 'Ask me about…', answer: 'my football team and why we still believe in them.' },
     ],
     interestTags: ['💻 Coding', '⚽ Football'],
-    freeBlocks: [2, 3, 12, 13, 18],
-    likesDemo: false,
+    freeBlocks: [2, 3, 6, 7, 12, 13, 16, 17, 23],
+    likesDemo: true,
   },
   {
     email: '202320057@students.asu.edu.jo',

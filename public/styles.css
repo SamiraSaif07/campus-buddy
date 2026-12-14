@@ -1270,3 +1270,29 @@ select.input { appearance: auto; }
   .progress-bar { transition: none; }
   .profile-card-skeleton { animation: none; }
 }
+
+/* ---------- Me tab: account menu ---------- */
+
+.account-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid #E1D9CE;
+  border-radius: 50%;
+  background: var(--white);
+  display: grid;
+  place-items: center;
+  color: var(--charcoal);
+}
+.account-button svg { width: 22px; height: 22px; }
+.account-row { display: flex; align-items: center; min-height: 52px; font-weight: 600; text-decoration: none; color: var(--charcoal); }
+.account-row-danger { color: var(--coral-text); }
+.account-warning { margin: 0; color: var(--muted); }
+/* White on the dark coral passes contrast; charcoal on it would not. */
+.button-danger { background: var(--coral-text); border-color: var(--coral-text); color: var(--white); }
+.button-danger:disabled { background: var(--coral-disabled); border-color: var(--coral-disabled); color: var(--charcoal); cursor: default; }
+/* The account button shares the header with Save, so on the narrowest phones the title steps down a size
+   instead of wrapping onto two lines. */
+@media (max-width: 400px) {
+  .profile-title { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

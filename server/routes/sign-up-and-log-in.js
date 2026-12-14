@@ -3,6 +3,7 @@ import { Router } from 'express';
 
 import pool from '../db/pool.js';
 import { hashPassword, verifyPassword } from '../helpers/password.js';
+import { createSessionToken } from '../helpers/session.js';
 
 const router = Router();
 
@@ -90,8 +91,13 @@ router.post('/api/log-in', async (req, res) => {
     if (!student || !passwordMatches) {
       return res.status(401).json({ error: 'login_failed', message: loginFailedMessage });
     }
-    // Only the id goes back: never password_hash (N9).
-    return res.json({ studentId: student.id });
+    // A student who already has a token keeps it, so logging in on a laptop does not log the phone out.
+    const session = await pool.query(
+      `UPDATE students SET session_token = COALESCE(session_token, $2) WHERE id = $1 RETURNING session_token`,
+      [student.id, createSessionToken()],
+    );
+    // Only the student's own id and token go back: never password_hash (N9).
+    return res.json({ studentId: student.id, sessionToken: session.rows[0].session_token });
   } catch (error) {
     return sendServerError(res, 'Log-in failed', error);
   }

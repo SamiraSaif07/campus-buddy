@@ -3,6 +3,7 @@ import 'dotenv/config';
 import path from 'node:path';
 import express from 'express';
 import pool from './db/pool.js';
+import accountRoutes from './routes/account.js';
 import buddiesRoutes from './routes/buddies.js';
 import deckRoutes from './routes/deck.js';
 import matchRevealedRoutes from './routes/match-revealed.js';
@@ -25,6 +26,7 @@ app.use(deckRoutes);
 app.use(matchRevealedRoutes);
 app.use(profileRoutes);
 app.use(buddiesRoutes);
+app.use(accountRoutes);
 
 // Unknown API paths answer in JSON like every other API response, not with an HTML page.
 app.use('/api', (req, res) => {

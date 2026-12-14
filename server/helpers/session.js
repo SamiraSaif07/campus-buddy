@@ -1,9 +1,17 @@
+import { randomBytes } from 'node:crypto';
+
 import pool from '../db/pool.js';
 
-// The browser sends the LocalStorage id in this header on every API call (architecture.md, Risk 7).
-export const sessionHeader = 'X-Student-Id';
+// The browser sends the LocalStorage session token in this header on every API call.
+// The token is a secret of its own: a student id is shown to other students, so it can never be a session.
+export const sessionHeader = 'X-Session-Token';
 
-const studentIdPattern = /^STU_[0-9a-f]{16,}$/;
+const sessionTokenPattern = /^[0-9a-f]{64}$/;
+
+// 32 random bytes: far too many to guess, and never part of any response except to its own owner.
+export function createSessionToken() {
+  return randomBytes(32).toString('hex');
+}
 
 export function sessionRejected(res) {
   return res.status(401).json({
@@ -14,17 +22,17 @@ export function sessionRejected(res) {
 
 // Checking the shape first means a junk header never reaches the database.
 export async function requireStudent(req, res, next) {
-  const studentId = req.get(sessionHeader);
-  if (typeof studentId !== 'string' || !studentIdPattern.test(studentId)) {
+  const token = req.get(sessionHeader);
+  if (typeof token !== 'string' || !sessionTokenPattern.test(token)) {
     return sessionRejected(res);
   }
 
   try {
-    const result = await pool.query('SELECT id FROM students WHERE id = $1', [studentId]);
+    const result = await pool.query('SELECT id FROM students WHERE session_token = $1', [token]);
     if (result.rowCount === 0) {
       return sessionRejected(res);
     }
-    req.studentId = studentId;
+    req.studentId = result.rows[0].id;
     return next();
   } catch (error) {
     console.error('Session check failed:', error.message || error.code);
