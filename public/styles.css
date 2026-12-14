@@ -18,6 +18,9 @@
   --radius-card: 24px;
   --radius-input: 14px;
   --tab-height: 64px;
+  /* Phones (480px and below) use the whole screen; wider screens get the 420px phone column.
+     The app, the match modal, the bottom sheets and the interests picker all share this one value. */
+  --frame-width: none;
 }
 
 * { box-sizing: border-box; }
@@ -46,7 +49,7 @@ button { cursor: pointer; }
 /* A phone-width column, centred on a laptop or projector (design.md, Layout). */
 .app {
   width: 100%;
-  max-width: 420px;
+  max-width: var(--frame-width);
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
@@ -54,9 +57,11 @@ button { cursor: pointer; }
   background: var(--cream);
 }
 
-/* Wider than a phone: the page stays cream and the 420px column gets hairline edges and a soft shadow,
-   so it reads as the app without ever stretching into a wide layout. */
-@media (min-width: 600px) {
+/* Wider than a phone (481px and up, so tablets and laptops): the page stays cream and the 420px column
+   gets hairline edges and a soft shadow, so it reads as the app without ever stretching into a wide layout.
+   At 480px and below the column simply fills the screen. */
+@media (min-width: 481px) {
+  :root { --frame-width: 420px; }
   .app { box-shadow: 0 0 0 1px #E6DFD5, 0 10px 40px rgba(30, 30, 30, 0.06); }
   .match-modal { box-shadow: 0 0 0 1px #E6DFD5; }
 }
@@ -481,7 +486,7 @@ button { cursor: pointer; }
   bottom: 0;
   left: 50%;
   width: 100%;
-  max-width: 420px;
+  max-width: var(--frame-width);
   transform: translateX(-50%);
   z-index: 50;
   background: var(--cream);
@@ -1173,7 +1178,7 @@ a.button { text-decoration: none; }
   bottom: 0;
   left: 50%;
   width: 100%;
-  max-width: 420px;
+  max-width: var(--frame-width);
   transform: translateX(-50%);
   z-index: 40;
   background: rgba(30, 30, 30, 0.35);
@@ -1227,7 +1232,7 @@ select.input { appearance: auto; }
   bottom: 0;
   left: 50%;
   width: 100%;
-  max-width: 420px;
+  max-width: var(--frame-width);
   transform: translateX(-50%);
   z-index: 45;
   background: var(--cream);
@@ -1295,4 +1300,16 @@ select.input { appearance: auto; }
    instead of wrapping onto two lines. */
 @media (max-width: 400px) {
   .profile-title { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ---------- Narrow phones (375px and below) ---------- */
+
+/* The buddy row was laid out for 390px. Narrower, the contact buttons drop under the name and major
+   (lined up with the text), so the full name stays readable instead of shrinking to "Lina Had…". */
+@media (max-width: 380px) {
+  .buddy-row { flex-wrap: wrap; row-gap: 10px; }
+  .buddy-actions { flex-basis: 100%; padding-left: 68px; }
+  .buddy-row-compact .buddy-actions { padding-left: 56px; }
+  /* A long handle next to the Copy button wraps instead of hiding its end: it is what the buddy types in. */
+  .social-handle { white-space: normal; overflow-wrap: anywhere; }
 }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The Campus Buddy logo (index.html, #logo) on the cream background, sized to sit inside the
+       maskable safe zone (the middle 80%) so no launcher crop can cut it. -->
+  <rect width="512" height="512" fill="#F7F3EE"/>
+  <g transform="translate(256 256) scale(4.9) translate(-32 -22)">
+    <circle cx="22" cy="22" r="19" fill="#E57C5A"/>
+    <circle cx="42" cy="22" r="19" fill="#BCE0D3" fill-opacity="0.92"/>
+    <path d="M15 25q5 5 10 0M37 25q5 5 10 0" fill="none" stroke="#1E1E1E" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="17" cy="18" r="1.8" fill="#1E1E1E"/><circle cx="24" cy="18" r="1.8" fill="#1E1E1E"/>
+    <circle cx="39" cy="18" r="1.8" fill="#1E1E1E"/><circle cx="46" cy="18" r="1.8" fill="#1E1E1E"/>
+  </g>
+</svg>
