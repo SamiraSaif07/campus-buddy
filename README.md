@@ -59,7 +59,7 @@ Unlike single-user AI utilities that can be opened immediately to the public int
 ### Run Locally in 3 Steps
 
 1. **Clone the repository and install dependencies:**
-   `git clone https://github.com/SamiraSaif07/campus-buddy.git && cd campus-buddy && npm install`
+   `git clone https://github.com/Sammy-io/campus-buddy.git && cd campus-buddy && npm install`
 
 2. **Configure `.env` (`DATABASE_URL` — see `.env.example`) and seed demo profiles:**
    `node --env-file=.env seed/seed.js --reset-demo`
@@ -84,5 +84,5 @@ Unlike single-user AI utilities that can be opened immediately to the public int
 ---
 
 <div align="center">
-  <sub>Built with ❤️ by <strong>Samira Saif</strong> during the <strong>IEEE WIE Jordan Section Mentorship Program (2026)</strong>.</sub>
+  <sub>Built with ❤️ by <strong>Samira Sweidan</strong> during the <strong>IEEE WIE Jordan Section Mentorship Program (2026)</strong>.</sub>
 </div>
