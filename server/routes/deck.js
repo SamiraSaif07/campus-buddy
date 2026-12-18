@@ -10,7 +10,7 @@ export const dailyCap = 15;
 const scheduleCells = 25;
 const serverErrorMessage = "Can't reach Campus Buddy right now. Check your connection and try again.";
 
-function createId(prefix) {
+export function createId(prefix) {
   return `${prefix}_${randomBytes(8).toString('hex')}`;
 }
 

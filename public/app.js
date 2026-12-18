@@ -20,6 +20,7 @@ const messages = {
   exhausted: "You've seen everyone for now. New students join all the time — check back later.",
   matchDetailsFailed: "We couldn't load their details right now. Your match is saved. You'll find them on your Buddies screen.",
   noSocials: 'No extra socials added. WhatsApp is the way to say hi.',
+  reportFailed: "Your report didn't go through. Try again.",
 };
 
 // Coral, both sages and gold (design.md, Motion).
@@ -460,10 +461,24 @@ function showSkeleton() {
   setControls(true, false);
 }
 
+// The owner's sticker: drop a file at public/empty-deck.png and it shows here with no code change.
+// Until it exists, or if it fails to load, the plain circle stays. Decorative, so screen readers skip it.
+function emptyDeckDoodle() {
+  const box = make('div', 'doodle-space');
+  const image = make('img');
+  image.alt = '';
+  image.draggable = false;
+  image.addEventListener('load', () => box.classList.add('has-art'));
+  image.addEventListener('error', () => image.remove());
+  image.src = '/empty-deck.png';
+  box.append(image);
+  return box;
+}
+
 function showDeckMessage(text, action) {
   const box = document.createElement('div');
   box.className = 'deck-message';
-  if (!action) box.append(Object.assign(document.createElement('div'), { className: 'doodle-space' }));
+  if (!action) box.append(emptyDeckDoodle());
   box.append(Object.assign(document.createElement('p'), { textContent: text }));
   if (action) {
     const button = document.createElement('button');
@@ -1093,6 +1108,10 @@ function sheetFull(buddy) {
     sheet.append(make('p', 'note-cream', messages.noSocials));
   }
   sheetActions(sheet, buddy.whatsapp_number);
+  const report = make('button', 'link-button match-report', 'Report / Unmatch');
+  report.type = 'button';
+  report.addEventListener('click', renderReportForm);
+  sheet.append(report);
   return sheet;
 }
 
@@ -1154,9 +1173,7 @@ async function loadMatchDetails() {
   renderMatchMain(result.ok ? 'full' : 'error', result.data);
 }
 
-async function renderMatchCard() {
-  const request = ++match.request;
-  const page = make('div', 'modal-page modal-card-page');
+function modalBackButton() {
   const back = make('button', 'button button-outline button-small modal-back');
   back.type = 'button';
   back.append(icon('icon-back', 'button-icon'), make('span', '', 'Back'));
@@ -1165,6 +1182,13 @@ async function renderMatchCard() {
     if (match.details) renderMatchMain('full', match.details);
     else loadMatchDetails();
   });
+  return back;
+}
+
+async function renderMatchCard() {
+  const request = ++match.request;
+  const page = make('div', 'modal-page modal-card-page');
+  const back = modalBackButton();
   const holder = make('div', 'modal-card-holder');
   holder.append(cardSkeleton());
   page.append(back, holder);
@@ -1184,6 +1208,93 @@ async function renderMatchCard() {
   retry.addEventListener('click', renderMatchCard);
   failed.append(make('p', '', messages.matchDetailsFailed), retry);
   holder.replaceChildren(failed);
+}
+
+// ---------- Report / Unmatch (Batch 3) ----------
+// A page inside the match modal, like "See their card": the bottom sheets open behind this modal.
+
+const maxReasonLength = 500;
+
+function renderReportForm() {
+  const request = ++match.request;
+  const { id, firstName, from } = match;
+  const page = make('div', 'modal-page');
+  const back = modalBackButton();
+
+  const form = make('form', 'match-sheet report-sheet');
+  form.noValidate = true;
+  const heading = make('h2', 'report-heading', `Report / Unmatch ${firstName}?`);
+  heading.id = 'match-heading';
+  const intro = make('p', 'report-text',
+    `Your match ends right away. ${firstName} leaves your buddies and your deck, and you leave theirs. This can't be undone.`);
+
+  const field = make('div', 'field');
+  const label = make('label', 'field-label', 'What happened? (optional)');
+  label.htmlFor = 'report-reason';
+  const reason = make('textarea', 'input prompt-answer-input');
+  reason.id = 'report-reason';
+  reason.rows = 4;
+  reason.maxLength = maxReasonLength;
+  reason.setAttribute('aria-describedby', 'report-hint');
+  const hint = make('p', 'field-hint', `Only the Campus Buddy team sees this. ${firstName} won't be told.`);
+  hint.id = 'report-hint';
+  field.append(label, reason, hint);
+
+  const banner = make('div', 'banner');
+  banner.setAttribute('role', 'alert');
+  banner.hidden = true;
+  const submit = make('button', 'button button-danger', 'Report and unmatch');
+  submit.type = 'submit';
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    clearBanner(banner);
+    submit.disabled = true;
+    submit.textContent = 'Sending…';
+
+    const result = await api(`/api/buddies/${encodeURIComponent(id)}/report`, { method: 'POST', body: { reason: reason.value } });
+    if (result.sessionRejected) return;
+    const ended = result.ok || result.data.error === 'not_found';
+    // Runs even if the student closed the modal while waiting, so the list never keeps an ended match.
+    if (ended) {
+      setBuddyCount(result.data.buddy_count);
+      if (from === 'buddies') loadBuddies();
+    }
+    if (request !== match.request || modal().hidden) return;
+
+    if (ended) {
+      renderReportDone(result.ok
+        ? `${firstName} is out of your buddies and your deck. If they saved your number, you can block them on WhatsApp too.`
+        : 'This match had already ended, so your report may not have been saved.');
+      return;
+    }
+    submit.disabled = false;
+    submit.textContent = 'Report and unmatch';
+    setBanner(banner, result.network ? messages.network : result.data.message || messages.reportFailed);
+  });
+
+  form.append(heading, intro, field, banner, submit);
+  page.append(back, form);
+  modal().replaceChildren(page);
+  back.focus();
+}
+
+function renderReportDone(text) {
+  match.details = null;
+  // The row that opened this modal is gone, so focus returns to the tab the student is on.
+  match.returnFocus = $('[data-tab][aria-current="page"]');
+  const page = make('div', 'modal-page');
+  const box = make('div', 'match-sheet report-sheet');
+  const heading = make('h2', 'report-heading', "You're no longer buddies");
+  heading.id = 'match-heading';
+  const done = make('button', 'button button-primary', 'Done');
+  done.type = 'button';
+  done.addEventListener('click', closeMatch);
+  box.append(heading, make('p', 'report-text', text), done);
+  page.append(box);
+  modal().replaceChildren(page);
+  done.focus();
 }
 
 function openMatch({ id, firstName, from, isNew }) {
@@ -1212,7 +1323,7 @@ function wireMatchModal() {
       return;
     }
     if (event.key !== 'Tab') return;
-    const focusable = $$('button:not(:disabled), a[href]', modal());
+    const focusable = $$('button:not(:disabled), a[href], textarea', modal());
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];

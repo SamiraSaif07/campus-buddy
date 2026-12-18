@@ -465,8 +465,11 @@ button { cursor: pointer; }
   text-align: center;
 }
 .deck-message p { margin: 0; font-size: 18px; font-weight: 600; }
-/* Left empty on purpose: the doodle goes here later (design.md, Personality). */
+/* A plain circle until there is art to show; on the deck, public/empty-deck.png replaces it once it loads.
+   The size is the same either way, so the text never jumps. */
 .doodle-space { width: 140px; height: 140px; border-radius: 50%; background: var(--placeholder); }
+.doodle-space.has-art { border-radius: 0; background: none; }
+.doodle-space img { width: 100%; height: 100%; object-fit: contain; display: block; -webkit-user-drag: none; }
 
 .card.is-leaving { transition: transform 0.3s ease-in, opacity 0.3s ease-in; }
 .card.is-returning { transition: transform 0.3s ease-out; }
@@ -639,6 +642,12 @@ button { cursor: pointer; }
 a.button { text-decoration: none; }
 
 .match-leave { align-self: center; min-height: 44px; font-size: 17px; font-weight: 700; text-decoration-thickness: 2px; }
+
+/* Report / Unmatch stays quiet, so it never competes with saying hi. */
+.match-report { align-self: center; min-height: 44px; padding: 2px 12px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.report-sheet { gap: 14px; }
+.report-heading { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.report-text { margin: 0; color: var(--muted); }
 
 .match-error { gap: 14px; }
 .match-error-text { margin: 0; font-size: 17px; font-weight: 600; }

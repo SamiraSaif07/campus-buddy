@@ -15,11 +15,17 @@ export const skipReason = process.env.DATABASE_URL
 // which has no deletion routine (data-model.md, "No rows are ever deleted").
 export async function openSandbox() {
   const client = await pool.connect();
-  await client.query('BEGIN');
-  for (const table of ['students', 'daily_view_logs', 'swipes']) {
-    await client.query(`CREATE TEMP TABLE ${table} (LIKE public.${table} INCLUDING ALL) ON COMMIT DROP`);
+  try {
+    await client.query('BEGIN');
+    for (const table of ['students', 'daily_view_logs', 'swipes', 'reports']) {
+      await client.query(`CREATE TEMP TABLE ${table} (LIKE public.${table} INCLUDING ALL) ON COMMIT DROP`);
+    }
+    return client;
+  } catch (error) {
+    // A client that is never released makes pool.end() wait forever, so a missing table would hang the run.
+    client.release(true);
+    throw new Error(`Test tables could not be made (${error.message}). Run: node --env-file=.env server/db/create-tables.js`);
   }
-  return client;
 }
 
 export async function closeSandbox(client) {

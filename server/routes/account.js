@@ -38,6 +38,9 @@ export async function deleteAccount(db, studentId, password) {
 
   await db.query('DELETE FROM daily_view_logs WHERE user_id = $1 OR viewed_profile_id = $1', [studentId]);
   await db.query('DELETE FROM swipes WHERE swiper_id = $1 OR target_id = $1', [studentId]);
+  // Reports they sent stay, without their name; reports about them have nobody left to act on.
+  await db.query('UPDATE reports SET reporter_id = NULL WHERE reporter_id = $1', [studentId]);
+  await db.query('DELETE FROM reports WHERE reported_id = $1', [studentId]);
   await db.query('DELETE FROM students WHERE id = $1', [studentId]);
   return { status: 'deleted' };
 }

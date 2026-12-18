@@ -1,6 +1,6 @@
 import pool from './pool.js';
 
-// Order matters: the other two tables reference students.
+// Order matters: every other table references students.
 const statements = [
   `CREATE TABLE IF NOT EXISTS students (
     id TEXT PRIMARY KEY,
@@ -47,6 +47,15 @@ const statements = [
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (swiper_id, target_id)
   )`,
+  // reporter_id may be NULL: a student who reports someone and then deletes their account leaves
+  // the report behind without their name, so the warning about the other student is not lost.
+  `CREATE TABLE IF NOT EXISTS reports (
+    id TEXT PRIMARY KEY,
+    reporter_id TEXT REFERENCES students(id),
+    reported_id TEXT NOT NULL REFERENCES students(id),
+    reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
 ];
 
 async function createTables() {
@@ -63,7 +72,7 @@ async function createTables() {
       await client.query(statement);
     }
     await client.query('COMMIT');
-    console.log('Tables are ready: students, daily_view_logs, swipes');
+    console.log('Tables are ready: students, daily_view_logs, swipes, reports');
   } catch (error) {
     console.error('Table creation failed:', error.message || error.code);
     // A non-zero exit code is how a command-line script reports failure.
