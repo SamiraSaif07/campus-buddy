@@ -24,6 +24,15 @@ const mutualGenderFilter = `
     OR (candidate.gender_preference = 'Only Girls' AND viewer.gender = 'Female')
     OR (candidate.gender_preference = 'Only Boys' AND viewer.gender = 'Male'))`;
 
+// A reported student who deletes their account and signs up again has a new id and no swipe rows,
+// so only the email kept on the report still recognises them. Mutual, like the match that ended:
+// neither may meet the other again. Shared by the deck and the swipe check for the same reason as above.
+const notReportedBefore = `
+  NOT EXISTS (
+    SELECT 1 FROM reports
+     WHERE (reports.reporter_id = viewer.id AND reports.reported_email = candidate.email)
+        OR (reports.reporter_id = candidate.id AND reports.reported_email = viewer.email))`;
+
 // N3 counts by the Asia/Amman calendar date while every timestamp stays stored in UTC.
 // `now` is a parameter so tests can ask about yesterday and tomorrow.
 export async function countSwipesToday(db, studentId, now = new Date()) {
@@ -75,6 +84,7 @@ async function findCandidates(db, studentId, limit, now) {
           SELECT 1 FROM swipes
            WHERE swipes.swiper_id = viewer.id AND swipes.target_id = candidate.id)
         AND ${mutualGenderFilter}
+        AND ${notReportedBefore}
       ORDER BY overlap_score DESC, random()
       LIMIT $2`,
     [studentId, limit, now],
@@ -112,11 +122,11 @@ export async function recordSwipe(db, swiperId, targetId, direction, now = new D
   await db.query('SELECT id FROM students WHERE id = $1 FOR UPDATE', [swiperId]);
 
   // Only someone the deck could have shown may be swiped, so a hand-made request cannot
-  // reach past the gender filter or swipe the student's own card.
+  // reach past the gender filter, undo a report or swipe the student's own card.
   const allowed = await db.query(
     `SELECT 1 FROM students viewer
        JOIN students candidate ON candidate.id <> viewer.id
-      WHERE viewer.id = $1 AND candidate.id = $2 AND ${mutualGenderFilter}`,
+      WHERE viewer.id = $1 AND candidate.id = $2 AND ${mutualGenderFilter} AND ${notReportedBefore}`,
     [swiperId, targetId],
   );
   if (allowed.rowCount === 0) {

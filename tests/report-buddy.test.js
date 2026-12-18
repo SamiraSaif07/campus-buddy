@@ -201,3 +201,70 @@ describe('Batch 3: report / unmatch', { skip: skipReason }, () => {
     assert.equal(report.reported_email, null);
   }));
 });
+
+describe('Batch 5: a reported student who deletes their account and signs up again', { skip: skipReason }, () => {
+  const linaEmail = '202599903@students.asu.edu.jo';
+
+  async function deckIds(db, viewer) {
+    return (await getDeck(db, viewer)).cards.map((card) => card.id).sort();
+  }
+
+  // Deletes through the real route logic, then signs the same email up again under a new id.
+  async function leaveAndReturn(db, studentId, email) {
+    await db.query('UPDATE students SET password_hash = $2 WHERE id = $1', [studentId, await hashPassword('right-password')]);
+    assert.deepEqual(await deleteAccount(db, studentId, 'right-password'), { status: 'deleted' });
+    return addStudent(db, { email });
+  }
+
+  test('stays out of the reporter\'s deck, and the reporter stays out of theirs', () => inSandbox(async (db) => {
+    const sara = await addStudent(db);
+    const lina = await addStudent(db, { email: linaEmail });
+    const stranger = await addStudent(db);
+    await addMatch(db, sara, lina);
+    await reportBuddy(db, sara, lina, 'Rude messages');
+
+    const returned = await leaveAndReturn(db, lina, linaEmail);
+    assert.notEqual(returned, lina);
+    assert.deepEqual(await deckIds(db, sara), [stranger]);
+    assert.deepEqual(await deckIds(db, returned), [stranger]);
+    assert.deepEqual(await deckIds(db, stranger), [sara, returned].sort(), 'students who never reported anyone still see both');
+  }));
+
+  test('cannot be swiped by the reporter or swipe them, even with a hand-made request', () => inSandbox(async (db) => {
+    const sara = await addStudent(db);
+    const lina = await addStudent(db, { email: linaEmail });
+    await addMatch(db, sara, lina);
+    await reportBuddy(db, sara, lina, null);
+    const returned = await leaveAndReturn(db, lina, linaEmail);
+
+    assert.equal((await recordSwipe(db, sara, returned, 'like')).status, 'not_found');
+    assert.equal((await recordSwipe(db, returned, sara, 'like')).status, 'not_found');
+    assert.equal((await db.query('SELECT 1 FROM swipes')).rowCount, 0);
+    assert.equal(await countSwipesToday(db, sara), 0, 'a refused swipe is not counted');
+    assert.equal((await getDeck(db, sara)).status, 'deck_exhausted');
+  }));
+
+  test('stays out after leaving and returning a second time', () => inSandbox(async (db) => {
+    const sara = await addStudent(db);
+    const lina = await addStudent(db, { email: linaEmail });
+    await addMatch(db, sara, lina);
+    await reportBuddy(db, sara, lina, null);
+
+    const returned = await leaveAndReturn(db, lina, linaEmail);
+    await leaveAndReturn(db, returned, linaEmail);
+    assert.deepEqual(await deckIds(db, sara), []);
+  }));
+
+  test('a student who leaves and returns without a report shows up as usual', () => inSandbox(async (db) => {
+    const sara = await addStudent(db);
+    const lina = await addStudent(db, { email: linaEmail });
+    const dana = await addStudent(db);
+    await addMatch(db, sara, lina);
+    await addMatch(db, sara, dana);
+    await reportBuddy(db, sara, dana, 'About somebody else');
+
+    const returned = await leaveAndReturn(db, lina, linaEmail);
+    assert.deepEqual(await deckIds(db, sara), [returned]);
+    assert.equal((await recordSwipe(db, sara, returned, 'like')).status, 'recorded');
+  }));
+});

@@ -2991,7 +2991,7 @@ async function openAccountMenu() {
 
 function openDeleteSheet(returnTo) {
   const intro = make('p', 'account-warning',
-    "This permanently deletes your profile, photos, swipes and buddies. Your buddies won't see your details anymore. This can't be undone.");
+    "This permanently deletes your profile, photos, swipes and buddies. Your buddies won't see your details anymore. Safety reports are kept. This can't be undone.");
 
   const field = make('div', 'field');
   const label = make('label', 'field-label', 'Enter your Campus Buddy password to confirm');
