@@ -32,15 +32,19 @@ router.get('/api/config', (req, res) => {
 // None of the foreign keys cascade, so the rows that point at the student go first.
 // A match is two opposite likes, so removing the swipes removes every match too.
 export async function deleteAccount(db, studentId, password) {
-  const stored = await db.query('SELECT password_hash FROM students WHERE id = $1 FOR UPDATE', [studentId]);
+  const stored = await db.query('SELECT email, password_hash FROM students WHERE id = $1 FOR UPDATE', [studentId]);
   if (stored.rowCount === 0) return { status: 'not_found' };
   if (!(await verifyPassword(password, stored.rows[0].password_hash))) return { status: 'wrong_password' };
 
   await db.query('DELETE FROM daily_view_logs WHERE user_id = $1 OR viewed_profile_id = $1', [studentId]);
   await db.query('DELETE FROM swipes WHERE swiper_id = $1 OR target_id = $1', [studentId]);
-  // Reports they sent stay, without their name; reports about them have nobody left to act on.
+  // Every report stays, or leaving would be a way to erase one. Reports they sent lose their name;
+  // reports about them keep the email, so the same person is recognised if they sign up again.
   await db.query('UPDATE reports SET reporter_id = NULL WHERE reporter_id = $1', [studentId]);
-  await db.query('DELETE FROM reports WHERE reported_id = $1', [studentId]);
+  await db.query(
+    'UPDATE reports SET reported_id = NULL, reported_email = $2 WHERE reported_id = $1',
+    [studentId, stored.rows[0].email],
+  );
   await db.query('DELETE FROM students WHERE id = $1', [studentId]);
   return { status: 'deleted' };
 }

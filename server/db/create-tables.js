@@ -47,15 +47,21 @@ const statements = [
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (swiper_id, target_id)
   )`,
-  // reporter_id may be NULL: a student who reports someone and then deletes their account leaves
-  // the report behind without their name, so the warning about the other student is not lost.
+  // A report outlives both accounts, so both ids may be NULL. A reporter who leaves is forgotten.
+  // A reported student who leaves stays named by reported_email, because ids are never reused but
+  // an email is: it still identifies them if they sign up again. It is NULL while the account exists.
   `CREATE TABLE IF NOT EXISTS reports (
     id TEXT PRIMARY KEY,
     reporter_id TEXT REFERENCES students(id),
-    reported_id TEXT NOT NULL REFERENCES students(id),
+    reported_id TEXT REFERENCES students(id),
+    reported_email TEXT,
     reason TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  // Brings a table created in Batch 3 up to the same shape; on a new one it changes nothing.
+  `ALTER TABLE reports
+    ADD COLUMN IF NOT EXISTS reported_email TEXT,
+    ALTER COLUMN reported_id DROP NOT NULL`,
 ];
 
 async function createTables() {

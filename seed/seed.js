@@ -178,8 +178,8 @@ async function restoreDemoProfile(db, demo) {
 }
 
 // Must run inside a transaction the caller opens, so a failure part-way changes nothing.
-// The only deletion anywhere in the project, and it reaches the demo account's own rows only:
-// swipes it made and view logs it wrote. Other students' rows are never touched.
+// It deletes the demo account's own rows only: swipes it made and view logs it wrote.
+// Other students' rows are never touched.
 export async function resetDemo(db, demo, likerEmails) {
   const demoId = await restoreDemoProfile(db, demo);
   if (!demoId) throw new Error(`The demo account ${demo.email} does not exist yet. Run the seed without --reset-demo first.`);
@@ -238,6 +238,75 @@ async function runReset(demoPassword) {
   }
 }
 
+// ---------- Wipe before real students join (Batch 4) ----------
+
+// Must run inside a transaction the caller opens, so a failure part-way deletes nothing.
+// A seeded email looks like any student number, so a real student may own one. Email alone is
+// therefore not enough: the seed's placeholder WhatsApp number must match too.
+// The demo login is the exception. It is the one seeded account a person can open and edit, and its
+// password is in the README, so it must never survive the wipe because its number was changed.
+export async function wipeDemo(db) {
+  // Locked first, so nobody can swipe a demo profile between these deletes.
+  const matches = await db.query(
+    `SELECT students.id, students.email,
+            students.email = $3 OR students.whatsapp_number = seeded.whatsapp_number AS is_demo
+       FROM students
+       JOIN unnest($1::text[], $2::text[]) AS seeded (email, whatsapp_number) ON seeded.email = students.email
+        FOR UPDATE OF students`,
+    [profiles.map((profile) => profile.email), profiles.map((profile) => profile.whatsappNumber), demoEmail],
+  );
+  const ids = matches.rows.filter((row) => row.is_demo).map((row) => row.id);
+
+  // None of the foreign keys cascade, so the rows that point at the profiles go first.
+  const swipes = await db.query('DELETE FROM swipes WHERE swiper_id = ANY($1::text[]) OR target_id = ANY($1::text[])', [ids]);
+  const viewLogs = await db.query('DELETE FROM daily_view_logs WHERE user_id = ANY($1::text[]) OR viewed_profile_id = ANY($1::text[])', [ids]);
+  // The email covers a demo login that was already removed through Delete account, which keeps its reports.
+  const reports = await db.query(
+    'DELETE FROM reports WHERE reporter_id = ANY($1::text[]) OR reported_id = ANY($1::text[]) OR reported_email = $2',
+    [ids, demoEmail],
+  );
+  const students = await db.query('DELETE FROM students WHERE id = ANY($1::text[])', [ids]);
+  const left = await db.query('SELECT count(*)::int AS total FROM students');
+
+  return {
+    profilesRemoved: students.rowCount,
+    swipesRemoved: swipes.rowCount,
+    viewLogsRemoved: viewLogs.rowCount,
+    reportsRemoved: reports.rowCount,
+    studentsLeft: left.rows[0].total,
+    keptEmails: matches.rows.filter((row) => !row.is_demo).map((row) => row.email),
+  };
+}
+
+async function runWipe(dryRun) {
+  // The host says which database this is, without printing the password in DATABASE_URL.
+  // Read before anything is deleted, so a malformed address cannot fail after the commit.
+  const { host, pathname } = new URL(process.env.DATABASE_URL);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const counts = await wipeDemo(client);
+    // A dry run does the real work and then undoes it, so its numbers are exactly what a wipe would do.
+    await client.query(dryRun ? 'ROLLBACK' : 'COMMIT');
+
+    console.log(`${dryRun ? 'Dry run, nothing was deleted' : 'Demo wipe done'} on ${host}${pathname}.`);
+    console.log(`${dryRun ? 'Would remove' : 'Removed'} ${counts.profilesRemoved} demo profiles, ${counts.swipesRemoved} swipes, ${counts.viewLogsRemoved} view log rows and ${counts.reportsRemoved} reports.`);
+    console.log(`${dryRun ? 'Students that would be left' : 'Students left'} in the database: ${counts.studentsLeft}.`);
+    if (counts.keptEmails.length) {
+      console.warn(`Kept, because the WhatsApp number is not the seeded one, so this may be a real student: ${counts.keptEmails.join(', ')}`);
+    }
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      console.error('Rollback failed:', rollbackError.message || rollbackError.code);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function runSeed() {
   const { DATABASE_URL: databaseUrl, SEED_DEMO_PASSWORD: demoPassword } = process.env;
   if (!databaseUrl || !demoPassword) {
@@ -257,9 +326,18 @@ async function runSeed() {
 const runAsScript = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (runAsScript) {
-  const resetOnly = process.argv.includes('--reset-demo');
+  const options = process.argv.slice(2).sort().join(' ');
+  const resetOnly = options === '--reset-demo';
+  const wipeOnly = options === '--wipe-demo' || options === '--dry-run --wipe-demo';
   try {
-    if (resetOnly) {
+    // Plain seeding is what runs with no option, so a mistyped --wipe-demo would add the profiles back.
+    if (options && !resetOnly && !wipeOnly) {
+      throw new Error(`Unknown option "${options}". Use no option to seed, --reset-demo, --wipe-demo, or --wipe-demo --dry-run.`);
+    }
+    if (wipeOnly) {
+      if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL in .env before wiping the demo profiles');
+      await runWipe(options.includes('--dry-run'));
+    } else if (resetOnly) {
       const { DATABASE_URL: databaseUrl, SEED_DEMO_PASSWORD: demoPassword } = process.env;
       if (!databaseUrl || !demoPassword) {
         throw new Error('Set DATABASE_URL and SEED_DEMO_PASSWORD in .env before resetting the demo account');
@@ -269,7 +347,8 @@ if (runAsScript) {
       await runSeed();
     }
   } catch (error) {
-    console.error(resetOnly ? 'Demo reset failed:' : 'Seed failed:', error.message || error.code);
+    const task = wipeOnly ? 'Demo wipe' : resetOnly ? 'Demo reset' : 'Seed';
+    console.error(`${task} failed:`, error.message || error.code);
     process.exitCode = 1;
   } finally {
     await pool.end();

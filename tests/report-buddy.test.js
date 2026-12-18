@@ -142,21 +142,62 @@ describe('Batch 3: report / unmatch', { skip: skipReason }, () => {
     assert.deepEqual(await allReports(db), []);
   }));
 
-  test('delete account still works: reports I sent stay without my name, reports about me go', () => inSandbox(async (db) => {
-    const lina = await addStudent(db);
+  test('delete account keeps every report: mine lose my name, the ones about me keep my email', () => inSandbox(async (db) => {
+    const linaEmail = '202599901@students.asu.edu.jo';
+    const lina = await addStudent(db, { email: linaEmail });
     const dana = await addStudent(db);
     const sara = await addStudent(db);
     await addMatch(db, lina, dana);
     await addMatch(db, sara, lina);
-    await reportBuddy(db, lina, dana, 'Sent by Lina');
-    await reportBuddy(db, sara, lina, 'About Lina');
+    await addMatch(db, sara, dana);
+    await reportBuddy(db, lina, dana, 'Sent by Lina', new Date('2026-12-18T08:00:00Z'));
+    await reportBuddy(db, sara, lina, 'About Lina', new Date('2026-12-18T09:00:00Z'));
+    await reportBuddy(db, sara, dana, 'Not about Lina', new Date('2026-12-18T10:00:00Z'));
     await db.query('UPDATE students SET password_hash = $2 WHERE id = $1', [lina, await hashPassword('right-password')]);
 
     assert.deepEqual(await deleteAccount(db, lina, 'right-password'), { status: 'deleted' });
-    const reports = await allReports(db);
-    assert.equal(reports.length, 1);
-    assert.equal(reports[0].reason, 'Sent by Lina');
-    assert.equal(reports[0].reporter_id, null);
-    assert.equal(reports[0].reported_id, dana);
+    assert.equal((await db.query('SELECT 1 FROM students WHERE id = $1', [lina])).rowCount, 0);
+
+    const kept = (await allReports(db)).map((report) => [report.reason, report.reporter_id, report.reported_id, report.reported_email]);
+    assert.deepEqual(kept, [
+      ['Sent by Lina', null, dana, null],
+      ['About Lina', sara, null, linaEmail],
+      ['Not about Lina', sara, dana, null],
+    ]);
+  }));
+
+  test('a report survives both accounts being deleted, and a new sign-up with the same email', () => inSandbox(async (db) => {
+    const linaEmail = '202599902@students.asu.edu.jo';
+    const lina = await addStudent(db, { email: linaEmail });
+    const sara = await addStudent(db);
+    await addMatch(db, sara, lina);
+    await reportBuddy(db, sara, lina, 'Rude messages');
+    const passwordHash = await hashPassword('right-password');
+    await db.query('UPDATE students SET password_hash = $1', [passwordHash]);
+
+    for (const student of [lina, sara]) {
+      assert.deepEqual(await deleteAccount(db, student, 'right-password'), { status: 'deleted' });
+    }
+    await addStudent(db, { email: linaEmail });
+
+    const [report, ...others] = await allReports(db);
+    assert.equal(others.length, 0);
+    assert.equal(report.reason, 'Rude messages');
+    assert.equal(report.reporter_id, null);
+    assert.equal(report.reported_id, null);
+    assert.equal(report.reported_email, linaEmail);
+  }));
+
+  test('a wrong password leaves the reports exactly as they were', () => inSandbox(async (db) => {
+    const lina = await addStudent(db);
+    const sara = await addStudent(db);
+    await addMatch(db, sara, lina);
+    await reportBuddy(db, sara, lina, 'About Lina');
+    await db.query('UPDATE students SET password_hash = $2 WHERE id = $1', [lina, await hashPassword('right-password')]);
+
+    assert.deepEqual(await deleteAccount(db, lina, 'wrong-password'), { status: 'wrong_password' });
+    const [report] = await allReports(db);
+    assert.equal(report.reported_id, lina);
+    assert.equal(report.reported_email, null);
   }));
 });
