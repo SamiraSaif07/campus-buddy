@@ -940,7 +940,10 @@ a.button { text-decoration: none; }
   background: var(--coral);
 }
 
-.profile-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* app.js holds the reader's place itself, so browsers that also try to (Chrome) must not move it twice. */
+.profile-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; }
+/* Quick taps on neighbouring cells or pills are separate taps, not Safari's double-tap zoom. */
+.profile-scroll button { touch-action: manipulation; }
 .profile-cards { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 28px; }
 
 .profile-card {
@@ -1089,6 +1092,7 @@ a.button { text-decoration: none; }
   place-items: center;
 }
 .grid-toggle.is-free { background: var(--sage); border-color: var(--sage); }
+.grid-toggle:not(.is-free) .free-tick { visibility: hidden; }
 .grid-counter { margin: 4px 0 0; font-weight: 700; font-size: 15px; }
 
 /* Prompts and Interests */

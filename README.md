@@ -3,7 +3,7 @@
 
   <br /><br />
 
-  ![Status](https://img.shields.io/badge/Status-MVP%20Complete%20(60%20Tests%20Passing)-2E7D32?style=for-the-badge)
+  ![Status](https://img.shields.io/badge/Status-MVP%20Complete%20(113%20Tests%20Passing)-2E7D32?style=for-the-badge)
   ![University](https://img.shields.io/badge/Campus-ASU%20Jordan-E07A5F?style=for-the-badge)
   ![Track](https://img.shields.io/badge/IEEE%20WIE%20JS-Mentorship%202026-4A5568?style=for-the-badge)
 
@@ -31,7 +31,7 @@ Campus Buddy is engineered from the ground up to feel warm, safe, and strictly p
 * **🗓️ 5×5 Weekly Lecture Break Grid:** Map your free gaps across `Sun–Thu` (`8:30 AM – 4:00 PM`). The matching engine ranks students by overlapping campus availability and shared favorite study spots (e.g., *IT Faculty Lab*).
 * **🛡️ Comfort-First Discovery Filters:** Choose between **`Only Girls`**, **`Only Boys`**, or **`Both`**—enforced bidirectionally so two students only see each other when both preferences align.
 * **🤝 Zero Cold DMs (Mutual Reveal):** Instagram handles and WhatsApp numbers stay completely hidden until **both** students say yes, unlocking a one-tap **`Open WhatsApp`** hand-off.
-* **⏱️ Intentional Daily Pace:** A **15-card daily swipe cap** keeps discovery thoughtful and prevents mindless scrolling, backed by a **3-strike moderation policy** (automatic ban on a fourth violation).
+* **⏱️ Intentional Daily Pace:** A **15-card daily swipe cap** keeps discovery thoughtful and prevents mindless scrolling.
 
 ---
 
@@ -42,7 +42,7 @@ Unlike single-user AI utilities that can be opened immediately to the public int
 | Milestone | Status | Details |
 | :--- | :--- | :--- |
 | **Full-Stack MVP (Phases 1–4)** | ✅ Complete | Auth, profile & photo editor, `5×5` schedule matcher, swipe deck, and WhatsApp reveal. |
-| **Automated Test Suite** | ✅ Complete | **60 passing tests** covering auth rules, bidirectional gender filters, swipe caps, and match reveals. |
+| **Automated Test Suite** | ✅ Complete | **113 passing tests** covering auth rules, email codes, bidirectional gender filters, swipe caps, match reveals, and reports. |
 | **Closed ASU Student Beta** | 🔜 Next | `@students.asu.edu.jo` sign-up codes are live by email. Clearing the demo seed data comes next, before the public URL rollout. |
 
 > **Interested in joining the ASU closed beta or testing the next release?**  

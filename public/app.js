@@ -1766,6 +1766,54 @@ function updateProfileChrome() {
 
 // ---------- Screen 2: drawing ----------
 
+// The Edit form is built once and then kept. Every control adds a function to `form.updates` that brings
+// it in line with `profile` and writes only what is different. Rebuilding the form on every tap, even with
+// the scroll position put back, made the page creep on iPhones.
+const form = { root: null, values: null, mode: '', updates: [] };
+
+function onFormUpdate(update) {
+  form.updates.push(update);
+  update();
+}
+
+// Another account, or the first save (which locks Gender), needs a new form.
+function formIsCurrent() {
+  return Boolean(form.root?.isConnected) && form.values === profile.values && form.mode === profile.mode;
+}
+
+function updateForm() {
+  if (!formIsCurrent()) return;
+  const scroll = profileScroll();
+  const focused = document.activeElement?.closest?.('[data-key]');
+  // A banner or an error line can still appear above what the student is looking at, so the first control
+  // in view is held in place. At the very top nothing is held, or a new banner would be pushed out of sight.
+  const top = scroll.getBoundingClientRect().top;
+  const anchor = scroll.scrollTop > 0
+    ? $$('[data-key]', scroll).find((control) => control.getBoundingClientRect().top >= top) : null;
+  const before = anchor?.getBoundingClientRect().top;
+
+  for (const update of form.updates) update();
+
+  if (anchor?.isConnected) {
+    const moved = anchor.getBoundingClientRect().top - before;
+    // Only when something did move, so an ordinary tap never touches the scroll position.
+    if (Math.abs(moved) >= 1) scroll.scrollTop += moved;
+  }
+  if (focused && !focused.isConnected) {
+    $(`[data-key="${CSS.escape(focused.dataset.key)}"]`, scroll)?.focus({ preventScroll: true });
+  }
+  updateProfileChrome();
+}
+
+function syncText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function syncAttribute(element, name, value) {
+  if (value === null) element.removeAttribute(name);
+  else if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
 function renderProfile() {
   const panel = $('[data-tab-panel="me"]');
   $('[data-profile-title]').textContent = profile.mode === 'setup' ? 'Set up your profile' : 'My profile';
@@ -1778,8 +1826,12 @@ function renderProfile() {
   }
   const scroll = profileScroll();
   scroll.setAttribute('aria-labelledby', `profile-tab-${profile.tab}`);
+  scroll.inert = profile.saving;
+  if (profile.status === 'ready' && profile.tab === 'edit' && formIsCurrent()) {
+    updateForm();
+    return;
+  }
 
-  // Redrawing keeps the reader's place and the focused control, so a tap never jumps the page.
   const scrollTop = scroll.scrollTop;
   const focusKey = document.activeElement?.closest?.('[data-key]')?.dataset.key;
 
@@ -1788,8 +1840,6 @@ function renderProfile() {
   else if (profile.status === 'failed') content = profileLoadFailed();
   else content = profile.tab === 'edit' ? editTab() : previewTab();
   scroll.replaceChildren(content);
-  scroll.inert = profile.saving;
-
   scroll.scrollTop = scrollTop;
   if (focusKey) $(`[data-key="${CSS.escape(focusKey)}"]`, scroll)?.focus({ preventScroll: true });
   updateProfileChrome();
@@ -1823,11 +1873,15 @@ function cardBlock(title, extraClass = '') {
   return card;
 }
 
+// Always on the page and hidden while there is nothing to say, so showing it needs no redraw.
 function fieldError(field) {
-  const text = profile.errors[field];
-  if (!text) return null;
-  const line = make('p', 'field-error', text);
+  const line = make('p', 'field-error');
   line.id = `error-${field}`;
+  onFormUpdate(() => {
+    const text = profile.errors[field] ?? '';
+    syncText(line, text);
+    line.hidden = !text;
+  });
   return line;
 }
 
@@ -1838,13 +1892,20 @@ function setError(field, text) {
 
 function editTab() {
   const box = make('div', 'profile-cards');
-  if (profile.banner) {
-    const banner = make('div', 'banner');
-    banner.setAttribute('role', 'alert');
-    setBanner(banner, profile.banner.text, profile.banner.action);
-    box.append(banner);
-  }
-  box.append(progressCard(), photoCard(), basicsCard(), campusCard(), promptsCard(), interestsCard(), contactCard());
+  Object.assign(form, { root: box, values: profile.values, mode: profile.mode, updates: [] });
+  const banner = make('div', 'banner');
+  banner.setAttribute('role', 'alert');
+  banner.hidden = true;
+  let shown = null;
+  onFormUpdate(() => {
+    if (shown === profile.banner) return;
+    shown = profile.banner;
+    if (shown) setBanner(banner, shown.text, shown.action);
+    else clearBanner(banner);
+  });
+  box.append(
+    banner, progressCard(), photoCard(), basicsCard(), campusCard(), promptsCard(), interestsCard(), contactCard(),
+  );
   return box;
 }
 
@@ -1882,12 +1943,24 @@ function photoCard() {
   const card = cardBlock('Your photos');
   card.append(make('p', 'profile-card-lead', 'Tap a frame to add a photo. Tap a photo to move, zoom or change it. Your main photo leads your card; the others sit between your prompts.'));
   const wall = make('div', 'photo-wall');
-  frameSpecs.forEach((spec, frame) => wall.append(photoFrame(spec, frame)));
+  frameSpecs.forEach((spec, frame) => {
+    let drawn = profile.photos[frame];
+    let wrap = photoFrame(spec, frame);
+    wall.append(wrap);
+    onFormUpdate(() => {
+      const photo = profile.photos[frame];
+      // Only this frame is redrawn, and only for another picture, so the others never blink.
+      if (photo?.state !== drawn?.state || photo?.src !== drawn?.src) {
+        const next = photoFrame(spec, frame);
+        wrap.replaceWith(next);
+        wrap = next;
+      }
+      drawn = photo;
+      wrap.classList.toggle('is-invalid', Boolean(profile.errors[`photo_${frame}`]));
+    });
+  });
   card.append(wall);
-  for (let frame = 0; frame < photoFrames; frame += 1) {
-    const error = fieldError(`photo_${frame}`);
-    if (error) card.append(error);
-  }
+  for (let frame = 0; frame < photoFrames; frame += 1) card.append(fieldError(`photo_${frame}`));
   return card;
 }
 
@@ -1895,7 +1968,6 @@ function photoFrame(spec, frame) {
   const photo = profile.photos[frame];
   const wrap = make('div', `photo-frame frame-${spec.shape}`);
   wrap.dataset.field = `photo_${frame}`;
-  if (profile.errors[`photo_${frame}`]) wrap.classList.add('is-invalid');
 
   const pick = make('button', 'frame-pick');
   pick.type = 'button';
@@ -1932,8 +2004,8 @@ function photoFrame(spec, frame) {
     remove.addEventListener('click', () => {
       profile.photos[frame] = null;
       setError(`photo_${frame}`, null);
-      renderProfile();
-      pick.focus();
+      updateForm();
+      $(`[data-key="frame-${frame}"]`, profileScroll())?.focus({ preventScroll: true });
     });
     wrap.append(remove);
   }
@@ -2286,55 +2358,57 @@ function textField({ field, label, value, required, onInput, autocomplete, maxLe
   input.dataset.key = field;
   if (autocomplete) input.autocomplete = autocomplete;
   if (maxLength) input.maxLength = maxLength;
-  if (profile.errors[field]) {
-    input.setAttribute('aria-invalid', 'true');
-    input.setAttribute('aria-describedby', `error-${field}`);
-  }
+  onFormUpdate(() => {
+    const invalid = Boolean(profile.errors[field]);
+    markInvalid(input, invalid);
+    syncAttribute(input, 'aria-describedby', invalid ? `error-${field}` : null);
+  });
   input.addEventListener('input', () => {
     onInput(input.value);
-    if (profile.errors[field]) {
-      setError(field, null);
-      markInvalid(input, false);
-      wrap.querySelector('.field-error')?.remove();
-    }
-    updateProfileChrome();
+    setError(field, null);
+    updateForm();
   });
-  wrap.append(input);
-  const error = fieldError(field);
-  if (error) wrap.append(error);
+  wrap.append(input, fieldError(field));
   return wrap;
 }
 
-// A row of pills that behaves as one radio group.
-function choicePills({ field, label, required, choices, value, onPick, disabled = false, note }) {
+// A row of pills that behaves as one radio group. `value` is a function, because the pills outlive a change;
+// `offered` hides the choices that do not fit right now.
+function choicePills({
+  field, label, required, choices, columns = choices.length, offered = () => true, value, onPick, disabled = false, note,
+}) {
   const group = make('div', 'field');
   group.dataset.field = field;
   const labelId = `label-${field}`;
   const heading = make('span', 'field-label', `${label}${required ? ' *' : ''}`);
   heading.id = labelId;
-  const row = make('div', `choice-row choice-row-${choices.length}`);
+  const row = make('div', `choice-row choice-row-${columns}`);
   row.setAttribute('role', 'radiogroup');
   row.setAttribute('aria-labelledby', labelId);
-  if (profile.errors[field]) row.classList.add('is-invalid');
-  for (const choice of choices) {
-    const button = make('button', 'choice', choice.label ?? choice);
+  const pills = choices.map((choice) => {
+    const button = make('button', 'choice', choice);
     button.type = 'button';
-    const choiceValue = choice.value ?? choice;
-    button.dataset.key = `${field}-${choiceValue}`;
+    button.dataset.key = `${field}-${choice}`;
     button.setAttribute('role', 'radio');
-    button.setAttribute('aria-checked', String(value === choiceValue));
     button.disabled = disabled;
     button.addEventListener('click', () => {
       setError(field, null);
-      onPick(choiceValue);
-      renderProfile();
+      onPick(choice);
+      updateForm();
     });
-    row.append(button);
-  }
+    return button;
+  });
+  row.append(...pills);
+  onFormUpdate(() => {
+    row.classList.toggle('is-invalid', Boolean(profile.errors[field]));
+    choices.forEach((choice, index) => {
+      syncAttribute(pills[index], 'aria-checked', String(value() === choice));
+      pills[index].hidden = !offered(choice);
+    });
+  });
   group.append(heading, row);
   if (note) group.append(make('p', 'field-hint', note));
-  const error = fieldError(field);
-  if (error) group.append(error);
+  group.append(fieldError(field));
   return group;
 }
 
@@ -2343,17 +2417,20 @@ function pickerRow({ field, iconId, label, required, value, placeholder, onOpen 
   row.type = 'button';
   row.dataset.field = field;
   row.dataset.key = field;
-  if (profile.errors[field]) row.classList.add('is-invalid');
   const badge = make('span', 'row-icon');
   badge.append(icon(iconId));
   const text = make('span', 'row-text');
-  text.append(make('span', 'row-label', `${label}${required ? ' *' : ''}`), make('span', value ? 'row-value' : 'row-value is-empty', value || placeholder));
+  const shown = make('span', 'row-value');
+  text.append(make('span', 'row-label', `${label}${required ? ' *' : ''}`), shown);
   row.append(badge, text, icon('icon-open', 'row-chevron'));
   row.addEventListener('click', () => onOpen(row));
+  onFormUpdate(() => {
+    syncText(shown, value() || placeholder);
+    shown.classList.toggle('is-empty', !value());
+    row.classList.toggle('is-invalid', Boolean(profile.errors[field]));
+  });
   const wrap = make('div', 'picker-row-wrap');
-  wrap.append(row);
-  const error = fieldError(field);
-  if (error) wrap.append(error);
+  wrap.append(row, fieldError(field));
   return wrap;
 }
 
@@ -2376,7 +2453,7 @@ function basicsCard() {
   // Gender is locked after the first save (decided 2026-12-12); the server refuses a change too.
   const locked = profile.mode === 'edit' && Boolean(profile.savedGender);
   card.append(choicePills({
-    field: 'gender', label: 'Gender', required: true, choices: ['Female', 'Male'], value: v.gender, disabled: locked,
+    field: 'gender', label: 'Gender', required: true, choices: ['Female', 'Male'], value: () => v.gender, disabled: locked,
     note: locked ? profileMessages.genderLocked : '',
     onPick: (gender) => {
       if (v.gender === gender) return;
@@ -2388,18 +2465,19 @@ function basicsCard() {
   }));
 
   // Shown only once Gender is chosen, and only the student's own gender's option or Both (R15).
-  if (v.gender) {
-    const own = v.gender === 'Female' ? 'Only Girls' : 'Only Boys';
-    card.append(choicePills({
-      field: 'gender_preference', label: "Who you'd like to meet", required: true, choices: [own, 'Both'],
-      value: v.gender_preference, onPick: (choice) => { v.gender_preference = choice; },
-    }));
-  }
+  const notOffered = () => (v.gender === 'Female' ? 'Only Boys' : 'Only Girls');
+  const preference = choicePills({
+    field: 'gender_preference', label: "Who you'd like to meet", required: true,
+    choices: ['Only Girls', 'Only Boys', 'Both'], columns: 2, offered: (choice) => choice !== notOffered(),
+    value: () => v.gender_preference, onPick: (choice) => { v.gender_preference = choice; },
+  });
+  onFormUpdate(() => { preference.hidden = !v.gender; });
+  card.append(preference);
 
   const rows = make('div', 'picker-rows');
   rows.append(
-    pickerRow({ field: 'birthday', iconId: 'icon-cake', label: 'Birthday', value: birthdayLabel(v.birthday), placeholder: 'Add your birthday', onOpen: openBirthdaySheet }),
-    pickerRow({ field: 'mbti', iconId: 'icon-sparkle', label: 'MBTI', value: v.mbti, placeholder: 'Add your type', onOpen: (row) => openListSheet({
+    pickerRow({ field: 'birthday', iconId: 'icon-cake', label: 'Birthday', value: () => birthdayLabel(v.birthday), placeholder: 'Add your birthday', onOpen: openBirthdaySheet }),
+    pickerRow({ field: 'mbti', iconId: 'icon-sparkle', label: 'MBTI', value: () => v.mbti, placeholder: 'Add your type', onOpen: (row) => openListSheet({
       title: 'MBTI', choices: profile.options.mbti_types, value: v.mbti, optional: true, columns: 4, returnTo: row,
       onPick: (choice) => { v.mbti = choice; },
     }) }),
@@ -2413,12 +2491,12 @@ function campusCard() {
   const card = cardBlock('Campus & schedule');
   const rows = make('div', 'picker-rows');
   rows.append(
-    pickerRow({ field: 'major', iconId: 'icon-deck', label: 'Major', required: true, value: v.major, placeholder: 'Add your major', onOpen: openMajorSheet }),
-    pickerRow({ field: 'academic_year', iconId: 'icon-clock', label: 'Academic year', required: true, value: v.academic_year, placeholder: 'Pick your year', onOpen: (row) => openListSheet({
+    pickerRow({ field: 'major', iconId: 'icon-deck', label: 'Major', required: true, value: () => v.major, placeholder: 'Add your major', onOpen: openMajorSheet }),
+    pickerRow({ field: 'academic_year', iconId: 'icon-clock', label: 'Academic year', required: true, value: () => v.academic_year, placeholder: 'Pick your year', onOpen: (row) => openListSheet({
       title: 'Academic year', choices: profile.options.academic_years, value: v.academic_year, returnTo: row,
       onPick: (choice) => { v.academic_year = choice; setError('academic_year', null); },
     }) }),
-    pickerRow({ field: 'favourite_spot', iconId: 'icon-pin', label: 'Favourite ASU spot', value: v.favourite_spot, placeholder: 'Pick a spot', onOpen: (row) => openListSheet({
+    pickerRow({ field: 'favourite_spot', iconId: 'icon-pin', label: 'Favourite ASU spot', value: () => v.favourite_spot, placeholder: 'Pick a spot', onOpen: (row) => openListSheet({
       title: 'Favourite ASU spot', choices: profile.options.asu_spots, value: v.favourite_spot, optional: true, returnTo: row,
       onPick: (choice) => { v.favourite_spot = choice; },
     }) }),
@@ -2426,7 +2504,7 @@ function campusCard() {
   card.append(rows);
   card.append(choicePills({
     field: 'buddy_preference', label: 'Looking for a buddy to…', required: true, choices: ['Study', 'Hangout', 'Both'],
-    value: v.buddy_preference, onPick: (choice) => { v.buddy_preference = choice; },
+    value: () => v.buddy_preference, onPick: (choice) => { v.buddy_preference = choice; },
   }));
   card.append(scheduleEditor());
   return card;
@@ -2452,6 +2530,7 @@ function scheduleEditor() {
   const head = make('thead');
   head.append(headRow);
   const body = make('tbody');
+  const toggles = [];
   blockRanges.forEach((range, block) => {
     const row = make('tr');
     const th = make('th', 'free-time', range);
@@ -2460,28 +2539,34 @@ function scheduleEditor() {
     scheduleDays.forEach((day, dayIndex) => {
       const cell = dayIndex * 5 + block;
       const td = make('td');
-      const toggle = make('button', blocks[cell] ? 'grid-toggle is-free' : 'grid-toggle');
+      const toggle = make('button', 'grid-toggle');
       toggle.type = 'button';
       toggle.dataset.key = `cell-${cell}`;
-      toggle.setAttribute('aria-pressed', String(blocks[cell]));
       toggle.setAttribute('aria-label', `${scheduleDayNames[dayIndex]} ${range}`);
-      if (blocks[cell]) toggle.append(icon('icon-tick', 'free-tick'));
+      // The tick is always there; styles.css shows it only in a free cell.
+      toggle.append(icon('icon-tick', 'free-tick'));
       toggle.addEventListener('click', () => {
         blocks[cell] = !blocks[cell];
-        renderProfile();
+        updateForm();
       });
+      toggles[cell] = toggle;
       td.append(toggle);
       row.append(td);
     });
     body.append(row);
   });
   table.append(head, body);
-  const count = blocks.filter(Boolean).length;
-  const counter = make('p', 'grid-counter', `${count} free ${count === 1 ? 'block' : 'blocks'} selected`);
+  const counter = make('p', 'grid-counter');
   counter.setAttribute('aria-live', 'polite');
-  section.append(title, table, counter);
-  const error = fieldError('schedule_blocks');
-  if (error) section.append(error);
+  onFormUpdate(() => {
+    toggles.forEach((toggle, cell) => {
+      toggle.classList.toggle('is-free', blocks[cell]);
+      syncAttribute(toggle, 'aria-pressed', String(blocks[cell]));
+    });
+    const count = blocks.filter(Boolean).length;
+    syncText(counter, `${count} free ${count === 1 ? 'block' : 'blocks'} selected`);
+  });
+  section.append(title, table, counter, fieldError('schedule_blocks'));
   return section;
 }
 
@@ -2507,9 +2592,11 @@ function spotIllustration(name) {
   return box;
 }
 
-function cardHeading(title, count) {
+function cardHeading(title, countText) {
   const row = make('div', 'card-heading-row');
-  row.append(make('h2', 'profile-card-title', title), make('span', 'card-count', count));
+  const count = make('span', 'card-count');
+  onFormUpdate(() => syncText(count, countText()));
+  row.append(make('h2', 'profile-card-title', title), count);
   return row;
 }
 
@@ -2517,10 +2604,23 @@ function promptsCard() {
   const prompts = profile.values.prompts;
   const card = cardBlock('');
   card.dataset.field = 'prompts';
-  card.append(spotIllustration('prompts'), cardHeading('Prompts', `${answeredPrompts().length}/3`));
+  card.append(spotIllustration('prompts'), cardHeading('Prompts', () => `${answeredPrompts().length}/3`));
   card.append(make('p', 'profile-card-lead', 'Answer 1 to 3. They sit between your photos on your card.'));
   const list = make('div', 'prompt-list');
-  prompts.forEach((prompt, index) => {
+  let drawn;
+  onFormUpdate(() => {
+    card.classList.toggle('is-invalid', Boolean(profile.errors.prompts));
+    const now = JSON.stringify(prompts);
+    if (now === drawn) return;
+    drawn = now;
+    list.replaceChildren(...promptPlaces(prompts));
+  });
+  card.append(list, fieldError('prompts'));
+  return card;
+}
+
+function promptPlaces(prompts) {
+  const places = prompts.map((prompt, index) => {
     const item = make('div', 'prompt-item');
     item.append(make('p', 'prompt-question', prompt.question), make('p', 'prompt-answer', prompt.answer));
     const edit = make('button', 'prompt-edit');
@@ -2530,7 +2630,7 @@ function promptsCard() {
     edit.append(icon('icon-pencil'));
     edit.addEventListener('click', () => openPromptSheet(index, edit));
     item.append(edit);
-    list.append(item);
+    return item;
   });
   // Empty places stay dashed; the first one is tinted while no prompt is answered, because one is required.
   for (let index = prompts.length; index < 3; index += 1) {
@@ -2539,15 +2639,11 @@ function promptsCard() {
     add.dataset.key = `prompt-add-${index}`;
     add.append(make('span', '', index === 0 ? 'Add a prompt *' : 'Add a prompt'), icon('icon-plus', 'prompt-add-icon'));
     add.addEventListener('click', () => openPromptSheet(prompts.length, add));
-    list.append(add);
+    places.push(add);
     // The empty Figma state shows all three; once one is answered, only the next empty place is offered.
     if (prompts.length > 0) break;
   }
-  card.append(list);
-  if (profile.errors.prompts) card.classList.add('is-invalid');
-  const error = fieldError('prompts');
-  if (error) card.append(error);
-  return card;
+  return places;
 }
 
 function interestPill(tag, className = 'pill pill-interest') {
@@ -2555,28 +2651,28 @@ function interestPill(tag, className = 'pill pill-interest') {
 }
 
 function interestsCard() {
-  const tags = profile.values.interest_tags;
   const card = cardBlock('');
   card.dataset.field = 'interest_tags';
-  card.append(spotIllustration('interests'), cardHeading('Interests', `${tags.length}/8`));
+  card.append(spotIllustration('interests'), cardHeading('Interests', () => `${profile.values.interest_tags.length}/8`));
   card.append(make('p', 'profile-card-lead', 'Pick up to 8 things you love. They help you find your kind of people.'));
   const pills = make('div', 'pill-row');
-  if (tags.length) {
-    pills.append(...tags.map((tag) => interestPill(tag)));
-  } else {
-    for (let index = 0; index < 3; index += 1) {
+  let drawn;
+  onFormUpdate(() => {
+    const tags = profile.values.interest_tags;
+    const now = JSON.stringify(tags);
+    if (now === drawn) return;
+    drawn = now;
+    pills.replaceChildren(...(tags.length ? tags.map((tag) => interestPill(tag)) : Array.from({ length: 3 }, () => {
       const empty = make('span', 'pill pill-empty');
       empty.setAttribute('aria-hidden', 'true');
-      pills.append(empty);
-    }
-  }
+      return empty;
+    })));
+  });
   const edit = make('button', 'button button-outline edit-interests', 'Edit interests');
   edit.type = 'button';
   edit.dataset.key = 'edit-interests';
   edit.addEventListener('click', () => openInterestPicker(edit));
-  card.append(pills, edit);
-  const error = fieldError('interest_tags');
-  if (error) card.append(error);
+  card.append(pills, edit, fieldError('interest_tags'));
   return card;
 }
 
@@ -2603,7 +2699,6 @@ function contactCard() {
   const label = make('label', 'field-label', 'WhatsApp number *');
   label.htmlFor = 'whatsapp-input';
   const combo = make('div', 'phone-combo');
-  if (profile.errors.whatsapp_number) combo.classList.add('is-invalid');
   const prefix = make('span', 'phone-prefix');
   prefix.append(icon('icon-chat', 'phone-icon'), make('span', '', '+962'));
   const input = make('input', 'phone-input');
@@ -2614,8 +2709,12 @@ function contactCard() {
   input.placeholder = '791234567';
   // No maxLength: it would cut a pasted "0791234567" to "079123456" before the cleanup below sees it.
   input.value = v.whatsapp_local;
-  input.setAttribute('aria-describedby', profile.errors.whatsapp_number ? 'error-whatsapp_number' : 'whatsapp-hint');
-  if (profile.errors.whatsapp_number) input.setAttribute('aria-invalid', 'true');
+  onFormUpdate(() => {
+    const invalid = Boolean(profile.errors.whatsapp_number);
+    combo.classList.toggle('is-invalid', invalid);
+    markInvalid(input, invalid);
+    syncAttribute(input, 'aria-describedby', invalid ? 'error-whatsapp_number' : 'whatsapp-hint');
+  });
   // Only digits after the fixed +962: a pasted "+962 79…" or "079…" is trimmed to the 9 that matter.
   input.addEventListener('input', () => {
     let digits = input.value.replace(/\D/g, '');
@@ -2623,20 +2722,13 @@ function contactCard() {
     if (digits.length === 10 && digits.startsWith('0')) digits = digits.slice(1);
     input.value = digits.slice(0, 9);
     v.whatsapp_local = input.value;
-    if (profile.errors.whatsapp_number) {
-      setError('whatsapp_number', null);
-      combo.classList.remove('is-invalid');
-      markInvalid(input, false);
-      whatsapp.querySelector('.field-error')?.remove();
-    }
-    updateProfileChrome();
+    setError('whatsapp_number', null);
+    updateForm();
   });
   combo.append(prefix, input);
   const hint = make('p', 'visually-hidden', 'Type the 9 digits after +962.');
   hint.id = 'whatsapp-hint';
-  whatsapp.append(label, combo, hint);
-  const error = fieldError('whatsapp_number');
-  if (error) whatsapp.append(error);
+  whatsapp.append(label, combo, hint, fieldError('whatsapp_number'));
   card.append(whatsapp);
 
   card.append(
@@ -2725,7 +2817,9 @@ function openSheet(title, body, footer, returnTo) {
   layer.replaceChildren(panel);
   layer.hidden = false;
   document.body.classList.add('has-modal');
-  ($('[data-autofocus]', panel) ?? close).focus();
+  const first = $('[data-autofocus]', panel);
+  if (first) first.focus();
+  else close.focus({ preventScroll: true });
 }
 
 function closeSheet() {
@@ -2734,10 +2828,10 @@ function closeSheet() {
   layer.hidden = true;
   layer.replaceChildren();
   document.body.classList.remove('has-modal');
-  renderProfile();
+  updateForm();
   const key = sheet.returnFocus?.dataset?.key;
   const target = key ? $(`[data-key="${CSS.escape(key)}"]`, profileScroll()) : null;
-  (target ?? sheet.returnFocus)?.focus?.();
+  (target ?? sheet.returnFocus)?.focus?.({ preventScroll: true });
 }
 
 function sheetFooter(label, onClick, extra) {
@@ -2943,7 +3037,7 @@ function openInterestPicker(returnTo) {
   pickerScreen().hidden = false;
   document.body.classList.add('has-modal');
   renderInterestPicker();
-  $('.picker-close', pickerScreen()).focus();
+  $('.picker-close', pickerScreen()).focus({ preventScroll: true });
 }
 
 function closeInterestPicker(keep) {
@@ -2954,7 +3048,7 @@ function closeInterestPicker(keep) {
   pickerScreen().hidden = true;
   pickerScreen().replaceChildren();
   document.body.classList.remove('has-modal');
-  renderProfile();
+  updateForm();
   const key = interestPicker.returnFocus?.dataset?.key;
   (key ? $(`[data-key="${CSS.escape(key)}"]`, profileScroll()) : interestPicker.returnFocus)?.focus?.({ preventScroll: true });
 }
