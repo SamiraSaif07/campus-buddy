@@ -57,7 +57,7 @@ const startServer = async () => {
     await pool.query('SELECT 1');
     console.log('Connected to the database.');
 
-    app.listen(port, (error) => {
+    const server = app.listen(port, (error) => {
       // Express 5 reports listen failures, such as a busy port, through this callback.
       if (error) {
         console.error('Server could not start:', error.message);
@@ -65,6 +65,10 @@ const startServer = async () => {
       }
       console.log(`Server running at http://localhost:${port}`);
     });
+    // Render reuses its connections to us. Node closes an idle one after 5 seconds, so a request sent at
+    // that moment fails with a 502 that nothing here ever logs. Render's docs suggest 120 seconds.
+    server.keepAliveTimeout = 120_000;
+    server.headersTimeout = 125_000;
   } catch (error) {
     // No request exists yet to receive a JSON error, so log and stop instead of serving a broken app.
     console.error('Startup failed:', error.message || error.code);

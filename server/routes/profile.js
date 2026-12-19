@@ -3,7 +3,7 @@ import { Router } from 'express';
 
 import pool from '../db/pool.js';
 import { isEmailVerified } from '../helpers/email-code.js';
-import { hashPassword } from '../helpers/password.js';
+import { hashPassword, verifyPassword } from '../helpers/password.js';
 import {
   academicYears, asuSpots, buddyPreferences, genders, interestGroups, interestTags, majorSuggestions,
   mbtiTypes, ownGenderPreference, promptGroups, promptQuestions,
@@ -269,6 +269,21 @@ export async function getOwnProfile(db, studentId) {
   return result.rows[0] ?? null;
 }
 
+// A phone can lose the answer to a save that worked. When it tries again the account already exists and
+// its email check is used up, so without this it would be stuck. The same email and password are what
+// log-in asks for, so they prove it is the same student, and the retry is finished as an edit.
+async function finishEarlierSave(db, { email, password, profile }) {
+  const found = await db.query('SELECT id, password_hash, session_token FROM students WHERE email = $1', [email]);
+  if (found.rowCount === 0) return null;
+  const { id, password_hash: passwordHash, session_token: sessionToken } = found.rows[0];
+  if (!sessionToken || !(await verifyPassword(password, passwordHash))) {
+    return { status: 'email_taken', errors: { email: messages.emailTaken } };
+  }
+  const saved = await updateProfile(db, id, profile);
+  return saved.status === 'saved' ? { status: 'created', studentId: id, sessionToken } : saved;
+}
+
+// Must run inside a transaction the caller opens, because a repeated save ends as an edit.
 // The first successful save creates the row (data-model.md, Rules): before this, only the email and its
 // hashed code are stored. The verified email is checked here and not in the route, so no caller can skip it.
 export async function createProfile(db, { email, password, profile, verificationToken }, now = new Date()) {
@@ -278,13 +293,15 @@ export async function createProfile(db, { email, password, profile, verification
   const checked = checkProfile(profile, null);
   Object.assign(errors, checked.errors);
   if (Object.keys(errors).length) return { status: 'invalid', errors };
+  const earlier = await finishEarlierSave(db, { email, password, profile });
+  if (earlier) return earlier;
   if (!(await isEmailVerified(db, email, verificationToken, now))) return { status: 'email_not_verified' };
 
   const id = createId('STU');
   const passwordHash = await hashPassword(password);
   const sessionToken = createSessionToken();
   const placeholders = editableColumns.map((_, index) => `$${index + 5}`).join(', ');
-  // ON CONFLICT turns a second tab racing the same sign-up into a clean "already has an account".
+  // ON CONFLICT makes a second request racing the same sign-up wait for the first and then add nothing.
   // The verification goes in the same statement, so it can never be used for a second account.
   const result = await db.query(
     `WITH used AS (DELETE FROM email_verifications WHERE email = $2)
@@ -294,7 +311,8 @@ export async function createProfile(db, { email, password, profile, verification
      RETURNING id`,
     [id, email, passwordHash, sessionToken, ...columnValues(checked.values)],
   );
-  if (result.rowCount === 0) return { status: 'email_taken', errors: { email: messages.emailTaken } };
+  // No row means another request for this email finished a moment ago; it may be this student's own first try.
+  if (result.rowCount === 0) return finishEarlierSave(db, { email, password, profile });
   return { status: 'created', studentId: id, sessionToken };
 }
 
@@ -316,6 +334,25 @@ export async function updateProfile(db, studentId, profile) {
 }
 
 // ---------- Routes ----------
+
+async function inTransaction(run) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await run(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      console.error('Profile rollback failed:', rollbackError.message || rollbackError.code);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 function invalid(res, errors) {
   // The photo message doubles as a banner (design.md, Screen 2), so the browser gets it on its own too.
@@ -360,7 +397,9 @@ router.get('/api/profile', requireStudent, async (req, res) => {
 router.post('/api/profile', async (req, res) => {
   const { password, profile, verificationToken } = req.body ?? {};
   try {
-    const result = await createProfile(pool, { email: cleanEmail(req.body?.email), password, profile, verificationToken });
+    const result = await inTransaction((client) => (
+      createProfile(client, { email: cleanEmail(req.body?.email), password, profile, verificationToken })
+    ));
     if (result.status === 'email_not_verified') {
       return res.status(403).json({ error: 'email_not_verified', message: messages.emailNotVerified });
     }
@@ -376,27 +415,14 @@ router.post('/api/profile', async (req, res) => {
 });
 
 router.put('/api/profile', requireStudent, async (req, res) => {
-  let client;
   try {
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const result = await updateProfile(client, req.studentId, req.body?.profile);
-    await client.query(result.status === 'saved' ? 'COMMIT' : 'ROLLBACK');
+    const result = await inTransaction((client) => updateProfile(client, req.studentId, req.body?.profile));
     if (result.status === 'invalid') return invalid(res, result.errors);
     if (result.status === 'not_found') return res.status(404).json({ error: 'not_found', message: messages.saveFailed });
     return res.json({ ok: true });
   } catch (error) {
     console.error('Profile save failed:', error.message || error.code);
-    if (client) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        console.error('Profile rollback failed:', rollbackError.message || rollbackError.code);
-      }
-    }
     return res.status(500).json({ error: 'server_error', message: messages.saveFailed });
-  } finally {
-    client?.release();
   }
 });
 

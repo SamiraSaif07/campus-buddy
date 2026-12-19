@@ -37,6 +37,8 @@ html, body {
 }
 
 [hidden] { display: none !important; }
+/* A full-screen dialog is open: the page behind it must not move under the finger. */
+.has-modal { overflow: hidden; overscroll-behavior: none; }
 
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 
@@ -960,12 +962,14 @@ a.button { text-decoration: none; }
 .progress-bar { height: 100%; width: 0; border-radius: 999px; background: var(--coral); transition: width 0.25s ease; }
 
 /* The photo wall: four slightly tilted frames hung like photos on a wall (Figma, Screen 2). */
-.photo-wall { position: relative; aspect-ratio: 604 / 800; margin: 4px -4px 0; }
+/* Each frame has the shape its photo has on the card (.card-photo and .zig-photo), so a photo framed here
+   is not cut again in the deck. frameSpecs in app.js repeats these ratios for the crop screen. */
+.photo-wall { position: relative; aspect-ratio: 604 / 730; margin: 4px -4px 0; }
 .photo-frame { position: absolute; }
-.frame-main { left: 1%; top: 5%; width: 59%; height: 60%; transform: rotate(-4deg); }
-.frame-second { left: 63%; top: 4%; width: 37%; height: 33%; transform: rotate(5deg); }
-.frame-circle { left: 62%; top: 42%; width: 39%; aspect-ratio: 1; }
-.frame-rect { left: 11%; top: 70%; width: 46%; height: 28%; transform: rotate(4deg); }
+.frame-main { left: 1%; top: 5%; width: 60%; aspect-ratio: 20 / 21; transform: rotate(-4deg); }
+.frame-second { left: 64%; top: 5%; width: 35%; aspect-ratio: 1; transform: rotate(5deg); }
+.frame-circle { left: 61%; top: 43%; width: 38%; aspect-ratio: 1; }
+.frame-square { left: 11%; top: 63%; width: 42%; aspect-ratio: 1; transform: rotate(4deg); }
 .frame-pick {
   width: 100%;
   height: 100%;
@@ -1253,16 +1257,21 @@ select.input { appearance: auto; }
 .picker-close { width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; }
 .picker-close .icon { width: 26px; height: 26px; }
 .picker-title { margin: 0; flex: 1; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
-.picker-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+/* app.js holds the reader's place itself, so browsers that also try to (Chrome) must not move it twice. */
+.picker-body { overflow-anchor: none; overscroll-behavior: contain; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 14px; }
 .picker-body .spot-illustration { background: none; height: 150px; }
 .picker-body .spot-picker .spot-art { height: 136px; }
 .picker-lead { margin: 0; font-size: 18px; line-height: 1.5; }
-.picker-full { font-weight: 600; }
+/* Always takes one line, so reaching 8 changes its colour and words but never its height. */
+.picker-status { margin: 0 0 10px; padding: 8px 14px; border-radius: 12px; text-align: center; font-size: 15px; font-weight: 600; color: var(--muted); }
+.picker-status.is-full { background: var(--sage); color: var(--charcoal); }
 .picker-section { display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; border-bottom: 1.5px solid #E6DFD5; }
 .picker-section:last-child { border-bottom: 0; }
 .picker-subtitle { margin: 0; font-size: 21px; font-weight: 700; }
 .picker-section:first-of-type .picker-subtitle { font-size: 18px; }
 .pick-chip { border: 0; }
+/* Two quick taps on a chip are two picks, not Safari's double-tap zoom. */
+.pick-chip, .tag-option { touch-action: manipulation; }
 .tag-option {
   min-height: 44px;
   padding: 6px 14px;
@@ -1275,11 +1284,51 @@ select.input { appearance: auto; }
   font-size: 16px;
   font-weight: 500;
 }
-.tag-mark { font-weight: 700; font-size: 18px; line-height: 1; }
-.tag-option.is-picked { background: var(--sage); border: 2.5px solid var(--charcoal); font-weight: 700; }
+/* A picked chip is bold with a thick edge, yet must stay the same size or the row would wrap differently:
+   the hidden copy keeps room for the bold words, and the extra edge is a shadow, which takes no space. */
+.tag-text { display: grid; text-align: start; }
+.tag-text::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
+.tag-mark { width: 16px; text-align: center; font-weight: 700; font-size: 18px; line-height: 1; }
+.tag-option.is-picked { background: var(--sage); border-color: var(--charcoal); box-shadow: inset 0 0 0 1px var(--charcoal); font-weight: 700; }
 .tag-option.is-dimmed { opacity: 0.45; cursor: default; }
 .picker-foot { flex: none; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
 .picker-foot .button { min-height: 58px; font-size: 20px; }
+
+/* Framing a photo. The area takes every touch, so a drag moves the picture and never the page. */
+.crop-area {
+  flex: 1;
+  min-height: 0;
+  margin: 8px 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  background: #EFE8DE;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.crop-area:focus-visible { outline-offset: -3px; }
+/* As large as fits both ways. The first width is for iPhones before iOS 16, which lack container units. */
+.crop-box {
+  position: relative;
+  width: min(78vw, 300px);
+  width: min(100cqw - 48px, (100cqh - 48px) * var(--crop-ratio));
+  aspect-ratio: var(--crop-ratio);
+  display: grid;
+  place-items: center;
+}
+.crop-image { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: 0 0; will-change: transform; pointer-events: none; }
+/* Everything outside the frame is veiled, so the student sees what is being left out. */
+.crop-mask { position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 0 0 3px var(--white), 0 0 0 100vmax rgba(247, 243, 238, 0.78); pointer-events: none; }
+.crop-circle .crop-mask { border-radius: 50%; }
+.crop-zoom { flex: none; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 20px; font-weight: 700; }
+.crop-zoom input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--coral); touch-action: none; }
+.crop-hint { margin: 0; padding: 0 20px 4px; }
+.crop-foot { display: flex; gap: 10px; }
+.crop-foot .button { flex: 1; font-size: 17px; padding-inline: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
   .progress-bar { transition: none; }

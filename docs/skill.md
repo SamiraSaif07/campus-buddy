@@ -19,7 +19,7 @@ Read this first in every new chat. Then do what `docs/handover.md` says is next.
 ## Run it
 ```
 npm install
-cp .env.example .env        # fill DATABASE_URL, MOCK_VERIFICATION_CODE, SEED_DEMO_PASSWORD
+cp .env.example .env        # fill DATABASE_URL, SEED_DEMO_PASSWORD, BREVO_API_KEY, EMAIL_FROM
 node --env-file=.env server/db/create-tables.js
 node --env-file=.env seed/seed.js
 npm start                   # http://localhost:3000

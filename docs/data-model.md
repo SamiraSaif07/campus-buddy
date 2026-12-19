@@ -40,6 +40,18 @@ Three nouns: Student, View Log, Swipe. A Match is not stored; it is derived from
 * `direction`: `like` or `pass`.
 * `created_at`: UTC timestamp.
 
+## Email verification (`email_verifications`)
+One row per email that is signing up (R2). It belongs to no Student, because there is none yet.
+* `email`: the sign-up email, lowercase.
+* `code_hash`: the 6-digit code, hashed with a random salt like a password. The code itself is never stored.
+* `expires_at`: 10 minutes after the code was sent; set to the past once the code has been used.
+* `attempts`: tries so far. The code is locked at 5.
+* `last_sent_at`: when the last code was sent. A new one is refused for 60 seconds.
+* `verified_token_hash`: a hash of the random token the browser got for a right code; empty until then.
+* `verified_until`: 60 minutes after the right code. The first Save Profile needs the token before then.
+
+The row is deleted when the account is created. A row left by someone who never finished is deleted a day later, the next time any code is sent.
+
 ## Column types (Postgres)
 Ticket 02 builds the tables exactly like this. Every timestamp is `TIMESTAMPTZ`, which Postgres stores in UTC.
 
@@ -61,6 +73,8 @@ Ticket 02 builds the tables exactly like this. Every timestamp is `TIMESTAMPTZ`,
 
 **`swipes`:** `id` TEXT PRIMARY KEY; `swiper_id` and `target_id` TEXT NOT NULL REFERENCES `students(id)`; `direction` TEXT NOT NULL CHECK (`direction` IN ('like', 'pass')); `created_at` TIMESTAMPTZ NOT NULL DEFAULT now(); UNIQUE (`swiper_id`, `target_id`).
 
+**`email_verifications`:** `email` TEXT PRIMARY KEY; `code_hash` TEXT NOT NULL; `expires_at` and `last_sent_at` TIMESTAMPTZ NOT NULL; `attempts` INTEGER NOT NULL DEFAULT 0; `verified_token_hash` TEXT; `verified_until` TIMESTAMPTZ.
+
 Array lengths other than `schedule_blocks`, the formats, and the lists are enforced by the server (R3, R5, N8).
 
 ## Relationships
@@ -68,7 +82,7 @@ Array lengths other than `schedule_blocks`, the formats, and the lists are enfor
 * A Match exists between Student A and Student B when a `like` Swipe exists from A to B and a `like` Swipe exists from B to A. The Buddies screen (R13) and the Match Revealed modal (R11) both read Matches this way. A Match's date is the `created_at` of the later of the two `like` Swipes; Screen 5 lists Matches newest first.
 
 ## Rules
-* A Student row and its `id` are created on the first successful save of Screen 2, using the email and password carried from Screen 1 in frontend state; the password is hashed at that moment. Before that, nothing is stored and LocalStorage stays empty. A student who quits before saving has no account and signs up again.
+* A Student row and its `id` are created on the first successful save of Screen 2, using the email and password carried from Screen 1 in frontend state; the password is hashed at that moment. Before that, only the `email_verifications` row is stored and LocalStorage stays empty. A student who quits before saving has no account and signs up again.
 * A View Log row is written at the moment a card is swiped, left or right. Showing a card writes nothing.
 * A Student can swipe a given target at most once: one Swipe per (`swiper_id`, `target_id`) pair.
 * The deck for a Student excludes their own `id`, every `target_id` they have already swiped, and every Student ruled out by the gender filter. When no candidates remain, the deck shows the Deck Exhausted state, unless the N3 daily cap is already reached: then Daily Cap Reached is shown instead (the cap is checked first).
@@ -81,10 +95,10 @@ Array lengths other than `schedule_blocks`, the formats, and the lists are enfor
 * No rows are ever deleted. Profile edits overwrite the Student's fields in place.
 
 ## Not stored
-* Verification status: local frontend state only (R2).
+* Verification status of a Student: every account passed the email code before it was created (R2), so there is nothing to flag.
 * Session: held in browser LocalStorage as `{"asu_matcher_student_id": "STU_9f2c41ab7d03e6b8"}`, written after the first save of Screen 2 or a successful log-in, so a returning student on the same browser skips Screen 1.
 * Plain password: frontend state only, from sign-up until the first save of Screen 2; never stored (N9).
-* Mock verification code: server-side `.env` variable `MOCK_VERIFICATION_CODE`. Never stored in the database.
+* Email codes and verification tokens: only their hashes are stored, in `email_verifications`. The Brevo key and the sender address are the server-side `.env` variables `BREVO_API_KEY` and `EMAIL_FROM`.
 * Demo account password: server-side `.env` variable `SEED_DEMO_PASSWORD`, read by the seed script and stored only as `password_hash`.
 * Overlap Score, `shared_blocks` and `buddy_count`: computed at query time.
 * Matches: derived from Swipes.

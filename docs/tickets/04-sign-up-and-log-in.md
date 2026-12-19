@@ -1,5 +1,7 @@
 # 04 Sign-up and log-in
 
+*Built as written below. Since 2026-12-19 the shared code (`MOCK_VERIFICATION_CODE`) is replaced by real email codes: see R2 in `requirements.md`.*
+
 **Why**
 Every visit starts here: new students sign up once with a code, and returning students log in with their Campus Buddy password. The pledge sets the platonic tone from the first second. (R1, R2, R12, N9, Screen 1)
 

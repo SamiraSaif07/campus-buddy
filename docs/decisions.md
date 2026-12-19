@@ -66,6 +66,7 @@ Superseded by the 2026-11-19 History Buddies screen entry.
 * **Consequence:** Mutual matches must be stored persistently, and N4 releases contact details through both R11 and R13.
 
 ## 2026-11-05 — Risk 7 (Shared Mock Code) Accepted
+Superseded on 2026-12-19 by "Real Email Codes Replace the Shared Code".
 * **Context:** R2 uses a single shared 6-digit mock code for all accounts to avoid building an SMTP verification server. Anyone who knows a peer's ASU email could sign in as them and view their matches' WhatsApp links.
 * **Decision:** Accept the risk for the MVP and Demo Night prototype, and record it as Risk 7 in `brief.md`.
 * **Rejection:** Rejected building live SMTP email verification within the 8-week window.
@@ -79,6 +80,7 @@ Superseded by the 2026-11-19 History Buddies screen entry.
 * **Consequence:** R5 now has seven required inputs. R11 and Screen 4 show first and last name.
 
 ## 2026-11-05 — Verification Status Not Stored
+*The flag stays out; keeping verification in frontend state is superseded on 2026-12-19 by "Real Email Codes Replace the Shared Code".*
 * **Context:** A draft data model stored an `is_verified` flag, while R2 holds verification in local frontend state. Every stored account has already passed the shared code, so the flag would always be `true`.
 * **Decision:** Remove `is_verified` from the data model.
 * **Rejection:** Rejected moving verification status into the database.
@@ -165,6 +167,7 @@ Superseded by the 2026-11-19 History Buddies screen entry.
 * **Consequence:** No build step and one deploy target. The Render cold start is recorded as Risk 8 in `brief.md`. Full details and rejections are in `stack.md`.
 
 ## 2026-11-12 — Mock Verification Code Stored in `.env`
+Superseded on 2026-12-19 by "Real Email Codes Replace the Shared Code".
 * **Context:** R2 uses one shared 6-digit mock code, but no file said where the code lives.
 * **Decision:** The code is a server-side `.env` variable, `MOCK_VERIFICATION_CODE`. It is never stored in the database.
 * **Rejection:** Rejected storing the code in the database and rejected hard-coding it in source files.
@@ -255,6 +258,7 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Consequence:** `design.md` Screen 1 has four views (welcome, email, code, verified). Ticket 04 adds the welcome view. No backend change.
 
 ## 2026-11-19 — Honest Demo Copy on the Code Step
+Superseded on 2026-12-19 by "Real Email Codes Replace the Shared Code".
 * **Context:** No email is sent; every student types the shared code from `MOCK_VERIFICATION_CODE` (Risk 7). "We sent a code to your email" would be untrue.
 * **Decision:** The code step reads "Enter your 6-digit campus code" with the note "Demo version: use the code from the Campus Buddy team."
 * **Rejection:** Rejected copy that claims a code was emailed.
@@ -285,6 +289,7 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Consequence:** `data-model.md`, `requirements.md` (R1, N2), `brief.md`, `screens.md`, `design.md` and tickets 03 and 04 use the new address and rule.
 
 ## 2026-11-19 — v2: Real Code Delivery by Email
+The upgrade logged here was built on 2026-12-19: see "Real Email Codes Replace the Shared Code".
 * **Context:** The MVP uses one shared `.env` code and "Resend code" sends nothing (Risk 7).
 * **Decision:** Keep the simulated code for the MVP, with honest copy: Resend shows "Demo version: the code does not change. Ask the Campus Buddy team for it." Log a v2 upgrade: an automated sender that emails a fresh, expiring one-time code to the student's ASU address.
 * **Rejection:** Rejected building email delivery inside the 8-week window.
@@ -458,3 +463,15 @@ Three bullets are superseded on 2026-11-19: the Matches button now opens the Bud
 * **Decision:** Keep the owner's three stickers for Demo Night, as in the Figma: the jumping pair with "あはは~" above Prompts, the winking #4 above Interests, and the sparkle portrait at the top of the Interests picker. They are static files in `public/assets/stickers/` (transparent PNGs, cut from the owner's images), drawn with `<img>` and empty `alt`, since they are decorative.
 * **Rejection:** Rejected the original SVG drawings for now.
 * **Consequence:** This replaces the "before anything ships or is shown publicly" consequence of 2026-12-02 for Demo Night. The characters belong to their rights holders and the repository is public, so the stickers carry the same risk the 2026-12-02 entry named; swapping them later is one file each, with the same names and sizes.
+
+## 2026-12-19 — Real Email Codes Replace the Shared Code
+* **Context:** The MVP let everyone sign up with one shared code (`MOCK_VERIFICATION_CODE`), and the server never checked that it had been entered. Before real students join the beta, an account has to prove it belongs to that ASU inbox.
+* **Decision:** Every sign-up gets its own random 6-digit code, emailed through Brevo's REST API with Node's built-in `fetch`. Codes are stored only as hashes in `email_verifications`, work for 10 minutes and 5 tries, and can be sent again after 60 seconds. A right code returns a random token to that browser, and the first Save Profile is refused without it.
+* **Rejection:** Rejected marking the email itself as verified, because anyone who knew the email could then take the account while its owner filled in the profile. Rejected running an SMTP server or adding an email package.
+* **Consequence:** `MOCK_VERIFICATION_CODE` is gone; `BREVO_API_KEY` and `EMAIL_FROM` replace it. Made-up student numbers can no longer sign up, so testing uses the seeded profiles. R2, Risk 7 and Screen 1 are updated. Supersedes "Risk 7 (Shared Mock Code) Accepted", "Mock Verification Code Stored in `.env`" and "Honest Demo Copy on the Code Step".
+
+## 2026-12-19 — Photo Frames Match the Card
+* **Context:** A photo was cut twice: by its frame on Screen 2, then differently on the card, where the main photo is 20:21 and the others are square. Students could not move or zoom a photo, so screenshots kept their status bar.
+* **Decision:** Every photo is framed by the student before it is shrunk, and the four frames take the card's shapes (20:21, square, circle, square).
+* **Rejection:** Rejected cropping to the old frame shapes, because the card would still have cut a well-framed photo. Rejected a cropping library.
+* **Consequence:** The main frame is less tall and the fourth frame is a square instead of a rectangle. Very short screens still trim a little off the main photo, to keep the name in view.

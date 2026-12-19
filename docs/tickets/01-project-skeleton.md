@@ -1,5 +1,7 @@
 # 01 Project skeleton
 
+*Built as written below. Since 2026-12-19 the shared code (`MOCK_VERIFICATION_CODE`) is replaced by real email codes: see R2 in `requirements.md`.*
+
 **Why**
 Every other ticket needs a running server, a database connection and a test runner before it can be built or checked. (stack.md, rules.md)
 

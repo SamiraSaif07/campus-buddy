@@ -43,7 +43,7 @@ Unlike single-user AI utilities that can be opened immediately to the public int
 | :--- | :--- | :--- |
 | **Full-Stack MVP (Phases 1–4)** | ✅ Complete | Auth, profile & photo editor, `5×5` schedule matcher, swipe deck, and WhatsApp reveal. |
 | **Automated Test Suite** | ✅ Complete | **60 passing tests** covering auth rules, bidirectional gender filters, swipe caps, and match reveals. |
-| **Closed ASU Student Beta** | 🔜 Next | Clearing local demo seed data and enabling live `@students.asu.edu.jo` OTP email delivery prior to public URL rollout. |
+| **Closed ASU Student Beta** | 🔜 Next | `@students.asu.edu.jo` sign-up codes are live by email. Clearing the demo seed data comes next, before the public URL rollout. |
 
 > **Interested in joining the ASU closed beta or testing the next release?**  
 > Follow our student rollout updates on Instagram at **`@campusbuddy.asu`** or check out our full V2 product roadmap in [`docs/future-work.md`](docs/future-work.md).

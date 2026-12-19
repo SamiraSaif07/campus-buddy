@@ -228,7 +228,8 @@ describe('Batch 6: no account without a checked email', { skip: skipReason }, ()
     const result = await createProfile(db, { email, password, profile, verificationToken }, at(verifiedMinutes * 60 - 1));
     assert.equal(result.status, 'created');
     assert.equal(await storedRow(db), undefined);
-    assert.equal((await createProfile(db, { email, password, profile, verificationToken }, at(1))).status, 'email_not_verified');
+    const secondAccount = { email, password: 'another-password', profile, verificationToken };
+    assert.equal((await createProfile(db, secondAccount, at(1))).status, 'email_taken');
     assert.equal(await countStudents(db), 1);
   }));
 

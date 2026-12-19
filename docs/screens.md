@@ -4,7 +4,7 @@ Five screens. Mobile-first: one column, designed for a 390–420px phone width. 
 
 ### 1. Screen 1: Welcome, Sign Up & Log In
 * Purpose: one entry point for new and returning students.
-* UI Elements: welcome view (logo, pledge "Strictly for platonic study buddies and campus friends at ASU.", "Sign up with university email", "Log in"); sign-up view (student email, Campus Buddy password); code view (six digit boxes, "Demo version: use the code from the Campus Buddy team.", Resend code); Verified view ("You're in, ASUer."); log-in view (student email, Campus Buddy password). Sign-up routes to Screen 2; log-in routes to Screen 3 with no code step. A saved LocalStorage session skips this screen.
+* UI Elements: welcome view (logo, pledge "Strictly for platonic study buddies and campus friends at ASU.", "Sign up with university email", "Log in"); sign-up view (student email, Campus Buddy password); code view (six digit boxes for the code emailed to the student, Resend code with a 60-second wait); Verified view ("You're in, ASUer."); log-in view (student email, Campus Buddy password). Sign-up routes to Screen 2; log-in routes to Screen 3 with no code step. A saved LocalStorage session skips this screen.
 * Requirements Served: R1, R2, R12, N9
 
 ### 2. Screen 2: The 'Me' Profile Suite & Schedule Panel

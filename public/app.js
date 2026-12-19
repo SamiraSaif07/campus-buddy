@@ -2,6 +2,8 @@
 // 10 and 13), Screen 4 (ticket 08) and Screen 5 (ticket 09).
 // The browser only shows what the server returns: no cap counting, overlap or match checks here.
 
+import { clampView, cropRect, maxZoom, moveView, startView, visibleShare, zoomView } from './photo-crop.js';
+
 // The secret token proves who you are; the id is only used to show your own photo on Screen 4.
 const sessionKey = 'campus_buddy_session_token';
 const ownIdKey = 'campus_buddy_student_id';
@@ -82,25 +84,28 @@ function clearSession() {
 }
 
 // One place for every API call, so the session header and the "session rejected" rule never drift.
-async function api(path, { method = 'GET', body } = {}) {
+async function api(path, { method = 'GET', body, timeoutMs } = {}) {
   const headers = {};
   const sessionToken = readSession();
   if (sessionToken) headers['X-Session-Token'] = sessionToken;
   if (body) headers['Content-Type'] = 'application/json';
 
+  const controller = new AbortController();
+  const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : null;
   let response;
+  let data;
   try {
-    response = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  } catch (error) {
-    console.error(`Request to ${path} failed:`, error);
-    return { ok: false, status: 0, network: true, data: {} };
-  }
-
-  let data = {};
-  try {
+    response = await fetch(path, {
+      method, headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal,
+    });
     data = await response.json();
   } catch (error) {
-    console.error(`Response from ${path} was not JSON:`, error);
+    // Our server only ever answers in JSON. Anything else is the hosting service's own page (it is
+    // waking up, or could not reach us), so even a "200 OK" here must never count as a success.
+    console.error(`No usable answer from ${path} (status ${response?.status ?? 'none'}):`, error);
+    return { ok: false, status: response?.status ?? 0, network: true, data: {} };
+  } finally {
+    clearTimeout(timer);
   }
 
   if (response.status === 401 && data.error === 'session_rejected') {
@@ -1559,7 +1564,9 @@ const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'Jul
 const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const profileMessages = {
   photo: "That file isn't a photo. Pick a JPG, PNG or WebP image.",
+  photoUnopened: "Couldn't open that photo. Check your connection and try again.",
   saveFailed: "Couldn't save your profile. Your changes are still here.",
+  saveUnreached: "Your connection dropped before we could save. Your changes are still here.",
   loadFailed: "Couldn't load your profile.",
   mainPhoto: 'Add your main photo.',
   secondPhoto: 'Add a second photo. Two photos are required.',
@@ -1599,8 +1606,9 @@ const profile = {
   saving: false,
   options: null,
   values: emptyProfileValues(),
-  // Each frame: null, or { state: 'preparing' | 'ready', src, data } where data is a new data URL
-  // or a { keep } pointer to a photo the server already has.
+  // Each frame: null, or { state: 'preparing' | 'ready', src, data, source, view } where data is a new data
+  // URL or a { keep } pointer to a photo the server already has. source and view exist only for a photo
+  // picked on this visit: the uncropped picture and how it was framed.
   photos: Array(photoFrames).fill(null),
   savedGender: '',
   errors: {},
@@ -1862,16 +1870,17 @@ function progressCard() {
 
 // ---------- Screen 2: the photo wall (ticket 12) ----------
 
+// `ratio` is width over height, and must match styles.css twice: the frame here and the photo on the card.
 const frameSpecs = [
-  { shape: 'main', label: 'Main photo', badge: 'badge-coral', name: 'main photo' },
-  { shape: 'second', label: 'Photo 2', badge: 'badge-sage', name: 'photo 2' },
-  { shape: 'circle', label: '', badge: '', name: 'optional photo 3' },
-  { shape: 'rect', label: '', badge: '', name: 'optional photo 4' },
+  { shape: 'main', ratio: 20 / 21, label: 'Main photo', badge: 'badge-coral', name: 'main photo' },
+  { shape: 'second', ratio: 1, label: 'Photo 2', badge: 'badge-sage', name: 'photo 2' },
+  { shape: 'circle', ratio: 1, label: '', badge: '', name: 'optional photo 3' },
+  { shape: 'square', ratio: 1, label: '', badge: '', name: 'optional photo 4' },
 ];
 
 function photoCard() {
   const card = cardBlock('Your photos');
-  card.append(make('p', 'profile-card-lead', 'Tap a frame to pick from your gallery. Your main photo leads your card; the others sit between your prompts.'));
+  card.append(make('p', 'profile-card-lead', 'Tap a frame to add a photo. Tap a photo to move, zoom or change it. Your main photo leads your card; the others sit between your prompts.'));
   const wall = make('div', 'photo-wall');
   frameSpecs.forEach((spec, frame) => wall.append(photoFrame(spec, frame)));
   card.append(wall);
@@ -1892,7 +1901,7 @@ function photoFrame(spec, frame) {
   pick.type = 'button';
   pick.dataset.key = `frame-${frame}`;
   const required = frame < 2;
-  pick.setAttribute('aria-label', photo ? `Change your ${spec.name}` : `Add your ${spec.name}${required ? ' (required)' : ''}`);
+  pick.setAttribute('aria-label', photo ? `Move, zoom or change your ${spec.name}` : `Add your ${spec.name}${required ? ' (required)' : ''}`);
   if (photo?.state === 'ready') {
     const image = make('img');
     image.alt = '';
@@ -1909,8 +1918,8 @@ function photoFrame(spec, frame) {
     pick.append(icon('icon-plus', 'frame-plus'));
   }
   pick.addEventListener('click', () => {
-    profile.pendingFrame = frame;
-    $('[data-photo-input]').click();
+    if (photo?.state === 'ready') reframePhoto(frame);
+    else if (!photo) pickPhotoFor(frame);
   });
   wrap.append(pick);
 
@@ -1964,60 +1973,306 @@ async function decodeImage(file) {
   }
 }
 
-// R3: the picture is shrunk here (longest side about 800 px, WebP or JPEG, aiming for 40–60 KB)
-// with the Canvas API alone, so the free database stays small. The server refuses anything over 100 KB.
-async function shrinkPhoto(file) {
+// A phone photo can be 48 megapixels, too heavy to drag smoothly, so the crop screen works on a copy.
+// The copy stays on the photo, so it can be framed again from the whole picture until the page is closed.
+// 3072 keeps a phone screenshot at full size and stays well under the largest canvas an iPhone allows.
+const sourceLongest = 3072;
+
+function drawOnWhite(width, height, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width));
+  canvas.height = Math.max(1, Math.round(height));
+  const context = canvas.getContext('2d');
+  // A transparent PNG would turn black as JPEG, so the picture sits on white.
+  context.fillStyle = '#FFFFFF';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  draw(context, canvas);
+  return canvas;
+}
+
+async function prepareSource(file) {
   const image = await decodeImage(file);
   const width = image.width || image.naturalWidth;
   const height = image.height || image.naturalHeight;
   if (!width || !height) throw new Error('The picture has no size');
+  const scale = Math.min(1, sourceLongest / Math.max(width, height));
+  const canvas = drawOnWhite(width * scale, height * scale, (context, { width: w, height: h }) => {
+    context.drawImage(image, 0, 0, w, h);
+  });
+  image.close?.();
+  const blob = await canvasBlob(canvas, 'image/jpeg', 0.92);
+  if (!blob) throw new Error('The picture could not be copied');
+  return blob;
+}
 
+// A photo from an earlier visit exists only as the server stored it, already cropped.
+async function storedSource(photo) {
+  const response = await fetch(photo.src);
+  if (!response.ok) throw new Error(`The stored photo answered ${response.status}`);
+  return response.blob();
+}
+
+// R3: the framed part is shrunk here (longest side about 800 px, WebP or JPEG, aiming for 40–60 KB)
+// with the Canvas API alone, so the free database stays small. The server refuses anything over 100 KB.
+async function shrinkPhoto(image, rect) {
   let best = null;
   for (const longest of [800, 640, 480]) {
-    const scale = Math.min(1, longest / Math.max(width, height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
-    const context = canvas.getContext('2d');
-    // A transparent PNG would turn black as JPEG, so the picture sits on white.
-    context.fillStyle = '#FFFFFF';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const scale = Math.min(1, longest / Math.max(rect.width, rect.height));
+    const canvas = drawOnWhite(rect.width * scale, rect.height * scale, (context, { width, height }) => {
+      context.drawImage(image, rect.left, rect.top, rect.width, rect.height, 0, 0, width, height);
+    });
     for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
       let blob = await canvasBlob(canvas, 'image/webp', quality);
       // Browsers that cannot write WebP hand back a PNG instead; JPEG is the fallback the server accepts.
       if (!blob || blob.type !== 'image/webp') blob = await canvasBlob(canvas, 'image/jpeg', quality);
       if (!blob) continue;
       if (!best || blob.size < best.size) best = blob;
-      if (blob.size <= photoTargetBytes) {
-        image.close?.();
-        return readAsDataUrl(blob);
-      }
+      if (blob.size <= photoTargetBytes) return readAsDataUrl(blob);
     }
   }
-  image.close?.();
   if (best && best.size <= maxPhotoBytes) return readAsDataUrl(best);
   throw new Error('The picture is still over 100 KB after shrinking');
 }
 
-async function photoPicked(file) {
-  const frame = profile.pendingFrame;
-  const previous = profile.photos[frame];
-  profile.photos[frame] = { state: 'preparing' };
-  setError(`photo_${frame}`, null);
-  if (profile.banner?.text === profileMessages.photo) profile.banner = null;
-  renderProfile();
+// ---------- Screen 2: framing a photo (Batch 7) ----------
+// Every photo goes through here before it is shrunk. The frames have the same shapes as the photos on
+// the card, so what the student frames is what others see. (Only very short screens trim a little more
+// off the main photo, to keep the name in view: max-height on .card-photo.)
 
+const cropper = { open: 0, frame: 0, image: null, picture: null, source: null, view: startView, firstView: null };
+
+function cropScreen() {
+  return $('[data-photo-cropper]');
+}
+
+function freeCropImage() {
+  if (cropper.image) URL.revokeObjectURL(cropper.image.src);
+  cropper.image = null;
+}
+
+function closeCropper() {
+  freeCropImage();
+  // A picture still being prepared checks this number and stops if its screen is gone.
+  cropper.open += 1;
+  cropScreen().hidden = true;
+  cropScreen().replaceChildren();
+  document.body.classList.remove('has-modal');
+  $(`[data-key="frame-${cropper.frame}"]`, profileScroll())?.focus({ preventScroll: true });
+}
+
+function photoFailed(frame, message) {
+  setError(`photo_${frame}`, message);
+  profile.banner = { text: message };
+  renderProfile();
+}
+
+// `getSource` gives the picture as a Blob; `view` is how it was framed last time, if it was.
+async function openCropper(frame, getSource, { view = startView, stored = false } = {}) {
+  freeCropImage();
+  const opened = cropper.open + 1;
+  Object.assign(cropper, { open: opened, frame, source: null, view, firstView: stored ? view : null });
+  if ([profileMessages.photo, profileMessages.photoUnopened].includes(profile.banner?.text)) {
+    profile.banner = null;
+    setError(`photo_${frame}`, null);
+    renderProfile();
+  }
+  renderCropper(stored);
+
+  const image = new Image();
   try {
-    const data = await shrinkPhoto(file);
-    profile.photos[frame] = { state: 'ready', src: data, data };
+    const source = await getSource();
+    image.src = URL.createObjectURL(source);
+    await image.decode();
+    if (cropper.open !== opened) {
+      URL.revokeObjectURL(image.src);
+      return;
+    }
+    // The natural size, because an <img> on the page reports the size it is drawn at.
+    Object.assign(cropper, { image, source, picture: { width: image.naturalWidth, height: image.naturalHeight } });
   } catch (error) {
-    console.error('The picked file could not be used as a photo:', error);
-    profile.photos[frame] = previous?.state === 'ready' ? previous : null;
-    setError(`photo_${frame}`, profileMessages.photo);
-    profile.banner = { text: profileMessages.photo };
+    console.error('The photo could not be opened for framing:', error);
+    if (cropper.open !== opened) return;
+    closeCropper();
+    photoFailed(frame, stored ? profileMessages.photoUnopened : profileMessages.photo);
+    return;
+  }
+  showCropImage();
+}
+
+function renderCropper(stored) {
+  const screen = cropScreen();
+  const spec = frameSpecs[cropper.frame];
+
+  const head = make('div', 'picker-head');
+  const close = make('button', 'picker-close');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close without changing the photo');
+  close.append(icon('icon-close'));
+  close.addEventListener('click', closeCropper);
+  const title = make('h2', 'picker-title', 'Frame your photo');
+  title.id = 'crop-title';
+  head.append(close, title);
+
+  const area = make('div', 'crop-area');
+  area.tabIndex = 0;
+  area.setAttribute('role', 'group');
+  area.setAttribute('aria-label', `Your ${spec.name}. Drag it, or use the arrow keys, to move it.`);
+  area.setAttribute('aria-busy', 'true');
+  const box = make('div', `crop-box crop-${spec.shape}`);
+  box.style.setProperty('--crop-ratio', spec.ratio);
+  const busy = make('span', 'frame-busy');
+  busy.append(make('span', 'spinner'), make('span', '', 'Opening photo…'));
+  box.append(busy);
+  area.append(box);
+  wireCropArea(area, box);
+
+  const zoom = make('label', 'crop-zoom');
+  const slider = make('input');
+  Object.assign(slider, { type: 'range', min: 1, max: maxZoom, step: 0.01, value: 1, disabled: true });
+  slider.addEventListener('input', () => {
+    setCropView(zoomView(cropper.view, cropper.picture, spec.ratio, Number(slider.value)));
+  });
+  zoom.append(make('span', '', 'Zoom'), slider);
+  // A stored photo was already cropped, so there is nothing outside it to bring back.
+  const hint = make('p', 'field-hint crop-hint', stored
+    ? 'Drag to move, pinch or slide to zoom. To get back parts that were cut off, choose the photo again.'
+    : 'Drag to move, pinch or slide to zoom.');
+
+  const foot = make('div', 'picker-foot crop-foot');
+  const another = make('button', 'button button-outline', 'Choose another');
+  another.type = 'button';
+  another.addEventListener('click', () => pickPhotoFor(cropper.frame));
+  const use = make('button', 'button button-primary', 'Use photo');
+  use.type = 'button';
+  use.disabled = true;
+  use.dataset.useCrop = '';
+  use.addEventListener('click', useCrop);
+  foot.append(another, use);
+
+  screen.replaceChildren(head, area, zoom, hint, foot);
+  screen.hidden = false;
+  document.body.classList.add('has-modal');
+  close.focus({ preventScroll: true });
+}
+
+function showCropImage() {
+  const screen = cropScreen();
+  const { image, picture, view } = cropper;
+  const { ratio } = frameSpecs[cropper.frame];
+  // At zoom 1 the picture just covers the box; setCropView only ever moves and scales it from there.
+  const share = visibleShare(picture, ratio, 1);
+  image.alt = '';
+  image.draggable = false;
+  image.className = 'crop-image';
+  image.style.width = `${100 / share.width}%`;
+  image.style.height = `${100 / share.height}%`;
+  $('.crop-box', screen).replaceChildren(image, make('div', 'crop-mask'));
+  $('.crop-area', screen).removeAttribute('aria-busy');
+  $('.crop-zoom input', screen).disabled = false;
+  $('[data-use-crop]', screen).disabled = false;
+  setCropView(clampView(view, picture, ratio));
+}
+
+function setCropView(view) {
+  cropper.view = view;
+  cropper.image.style.transform = `scale(${view.zoom}) translate(${-view.x * 100}%, ${-view.y * 100}%)`;
+  $('.crop-zoom input', cropScreen()).value = view.zoom;
+}
+
+// One finger drags. Two fingers drag and zoom at once, around the point between them.
+function wireCropArea(area, box) {
+  const { ratio } = frameSpecs[cropper.frame];
+  const fingers = new Map();
+  const grip = () => {
+    const points = [...fingers.values()];
+    const x = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+    const y = points.reduce((sum, point) => sum + point.y, 0) / points.length;
+    return { x, y, spread: points.length > 1 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0 };
+  };
+
+  // Without this the browser may take the end of a quick drag for a flick and swallow the next tap,
+  // so "Use photo" would sometimes do nothing.
+  area.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
+  area.addEventListener('pointerdown', (event) => {
+    if (!cropper.image || fingers.size === 2) return;
+    area.setPointerCapture(event.pointerId);
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  });
+  area.addEventListener('pointermove', (event) => {
+    if (!fingers.has(event.pointerId) || !cropper.image) return;
+    const from = grip();
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const to = grip();
+    const bounds = box.getBoundingClientRect();
+    let view = moveView(cropper.view, cropper.picture, ratio, (to.x - from.x) / bounds.width, (to.y - from.y) / bounds.height);
+    if (from.spread > 0) {
+      view = zoomView(view, cropper.picture, ratio, view.zoom * (to.spread / from.spread), {
+        x: (to.x - bounds.left) / bounds.width - 0.5,
+        y: (to.y - bounds.top) / bounds.height - 0.5,
+      });
+    }
+    setCropView(view);
+  });
+  for (const type of ['pointerup', 'pointercancel']) {
+    area.addEventListener(type, (event) => fingers.delete(event.pointerId));
+  }
+  area.addEventListener('keydown', (event) => {
+    const step = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[event.key];
+    if (!step || !cropper.image) return;
+    event.preventDefault();
+    setCropView(moveView(cropper.view, cropper.picture, ratio, ...step));
+  });
+}
+
+async function useCrop() {
+  const { frame, image, picture, source, view, firstView } = cropper;
+  const { ratio } = frameSpecs[frame];
+  // An untouched stored photo is left alone: saving it again would only lose quality and send it twice.
+  const untouched = firstView && ['zoom', 'x', 'y'].every((key) => Math.abs(firstView[key] - view[key]) < 0.001);
+  if (untouched) {
+    closeCropper();
+    return;
+  }
+  // Still needed below, so closing the screen must not free it.
+  cropper.image = null;
+  closeCropper();
+
+  const previous = profile.photos[frame];
+  const preparing = { state: 'preparing' };
+  profile.photos[frame] = preparing;
+  setError(`photo_${frame}`, null);
+  renderProfile();
+  try {
+    const data = await shrinkPhoto(image, cropRect(view, picture, ratio));
+    // Logging out meanwhile clears the frames, and this photo must not land in the next account.
+    if (profile.photos[frame] !== preparing) return;
+    profile.photos[frame] = { state: 'ready', src: data, data, source, view };
+  } catch (error) {
+    console.error('The framed photo could not be used:', error);
+    if (profile.photos[frame] !== preparing) return;
+    profile.photos[frame] = previous;
+    photoFailed(frame, profileMessages.photo);
+    return;
+  } finally {
+    URL.revokeObjectURL(image.src);
   }
   renderProfile();
+}
+
+function pickPhotoFor(frame) {
+  profile.pendingFrame = frame;
+  $('[data-photo-input]').click();
+}
+
+// Until "Use photo" is tapped nothing changes, so closing the screen keeps the photo that was there.
+function photoPicked(file) {
+  openCropper(profile.pendingFrame, () => prepareSource(file));
+}
+
+function reframePhoto(frame) {
+  const photo = profile.photos[frame];
+  if (photo.source) openCropper(frame, async () => photo.source, { view: photo.view });
+  else openCropper(frame, () => storedSource(photo), { stored: true });
 }
 
 // ---------- Screen 2: Basics and Campus & schedule ----------
@@ -2701,57 +2956,29 @@ function closeInterestPicker(keep) {
   document.body.classList.remove('has-modal');
   renderProfile();
   const key = interestPicker.returnFocus?.dataset?.key;
-  (key ? $(`[data-key="${CSS.escape(key)}"]`, profileScroll()) : interestPicker.returnFocus)?.focus?.();
+  (key ? $(`[data-key="${CSS.escape(key)}"]`, profileScroll()) : interestPicker.returnFocus)?.focus?.({ preventScroll: true });
 }
 
+// Drawn once when it opens. A tap then changes only what it must: redrawing the whole list on every tap
+// made it jump on iPhones, where the browser does not hold the reader's place by itself.
 function renderInterestPicker() {
   const screen = pickerScreen();
-  const max = profile.options.max_interests;
-  const picks = interestPicker.picks;
-  const full = picks.length >= max;
-  const oldBody = $('.picker-body', screen);
-  const scrollTop = oldBody?.scrollTop ?? 0;
-  const focusKey = document.activeElement?.dataset?.key;
 
   const head = make('div', 'picker-head');
   const close = make('button', 'picker-close');
   close.type = 'button';
   close.setAttribute('aria-label', 'Close without saving');
-  close.dataset.key = 'picker-close';
   close.append(icon('icon-close'));
   close.addEventListener('click', () => closeInterestPicker(false));
   const title = make('h2', 'picker-title', 'Your interests');
   title.id = 'interest-picker-title';
-  const count = make('span', 'card-count', `${picks.length}/${max}`);
-  count.setAttribute('aria-live', 'polite');
-  count.setAttribute('aria-label', `${picks.length} of ${max} picked`);
-  head.append(close, title, count);
+  head.append(close, title, make('span', 'card-count'));
 
   const body = make('div', 'picker-body');
   body.append(spotIllustration('picker'));
   body.append(make('p', 'picker-lead', 'Pick up to 8. They help you find your kind of people.'));
-  if (full) body.append(make('p', 'note-sage picker-full', profileMessages.interestsFull));
-
-  const toggle = (tag) => {
-    const at = picks.indexOf(tag);
-    if (at >= 0) picks.splice(at, 1);
-    else if (picks.length < max) picks.push(tag);
-    renderInterestPicker();
-  };
-
   const pickSection = make('section', 'picker-section');
-  pickSection.append(make('h3', 'picker-subtitle', 'Your picks'));
-  const pickRow = make('div', 'pill-row');
-  if (picks.length === 0) pickRow.append(make('p', 'field-hint', 'Nothing picked yet.'));
-  for (const tag of picks) {
-    const button = make('button', 'pill pill-interest pick-chip', tag);
-    button.type = 'button';
-    button.dataset.key = `chip-${tag}`;
-    button.setAttribute('aria-label', `Remove ${tag}`);
-    button.addEventListener('click', () => toggle(tag));
-    pickRow.append(button);
-  }
-  pickSection.append(pickRow);
+  pickSection.append(make('h3', 'picker-subtitle', 'Your picks'), make('div', 'pill-row picker-picks'));
   body.append(pickSection);
 
   for (const group of profile.options.interest_groups) {
@@ -2759,42 +2986,108 @@ function renderInterestPicker() {
     section.append(make('h3', 'picker-subtitle', categoryLabel(group.name)));
     const row = make('div', 'pill-row');
     for (const tag of group.items) {
-      const picked = picks.includes(tag);
-      const button = make('button', picked ? 'tag-option is-picked' : 'tag-option');
+      const button = make('button', 'tag-option');
       button.type = 'button';
-      button.dataset.key = `tag-${tag}`;
-      button.setAttribute('aria-pressed', String(picked));
-      // At 8 the rest dim; they stay focusable so the note above explains why nothing happens.
-      if (full && !picked) {
-        button.classList.add('is-dimmed');
-        button.setAttribute('aria-disabled', 'true');
-      }
-      button.append(make('span', '', tag), make('span', 'tag-mark', picked ? '✓' : '+'));
-      button.addEventListener('click', () => toggle(tag));
+      button.dataset.tag = tag;
+      const text = make('span', 'tag-text', tag);
+      // styles.css keeps room for the bold version of the same words, so picking never widens the chip.
+      text.dataset.text = tag;
+      button.append(text, make('span', 'tag-mark'));
+      button.addEventListener('click', () => toggleInterest(tag, button));
       row.append(button);
     }
     section.append(row);
     body.append(section);
   }
 
+  // In the footer and always there, so reaching 8 pushes nothing and is seen from anywhere in the list.
+  const status = make('p', 'picker-status');
+  status.setAttribute('role', 'status');
   const foot = make('div', 'picker-foot');
   const done = make('button', 'button button-primary', 'Done');
   done.type = 'button';
-  done.dataset.key = 'picker-done';
   done.addEventListener('click', () => closeInterestPicker(true));
-  foot.append(done);
+  foot.append(status, done);
 
   screen.replaceChildren(head, body, foot);
-  body.scrollTop = scrollTop;
-  if (focusKey) {
-    const target = $(`[data-key="${CSS.escape(focusKey)}"]`, screen) ?? close;
-    target.focus({ preventScroll: true });
+  updateInterestPicker();
+}
+
+function updateInterestPicker() {
+  const screen = pickerScreen();
+  const max = profile.options.max_interests;
+  const { picks } = interestPicker;
+  const full = picks.length >= max;
+
+  const count = $('.card-count', screen);
+  count.textContent = `${picks.length}/${max}`;
+  count.setAttribute('aria-label', `${picks.length} of ${max} picked`);
+  const status = $('.picker-status', screen);
+  status.textContent = full ? profileMessages.interestsFull : `You can pick ${max - picks.length} more.`;
+  status.classList.toggle('is-full', full);
+
+  const row = $('.picker-picks', screen);
+  row.replaceChildren(...picks.map((tag) => {
+    const chip = make('button', 'pill pill-interest pick-chip', tag);
+    chip.type = 'button';
+    chip.setAttribute('aria-label', `Remove ${tag}`);
+    chip.addEventListener('click', () => toggleInterest(tag, chip));
+    return chip;
+  }));
+  if (picks.length === 0) row.append(make('p', 'field-hint', 'Nothing picked yet.'));
+  // The row only ever grows while the picker is open, so removing a pick never pulls the list up.
+  row.style.minHeight = `${row.offsetHeight}px`;
+
+  for (const button of $$('.tag-option', screen)) {
+    const picked = picks.includes(button.dataset.tag);
+    const dimmed = full && !picked;
+    button.classList.toggle('is-picked', picked);
+    button.setAttribute('aria-pressed', String(picked));
+    // At 8 the rest dim; they stay focusable so the note in the footer explains why nothing happens.
+    button.classList.toggle('is-dimmed', dimmed);
+    if (dimmed) button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+    $('.tag-mark', button).textContent = picked ? '✓' : '+';
+  }
+}
+
+function toggleInterest(tag, tapped) {
+  const { picks } = interestPicker;
+  const at = picks.indexOf(tag);
+  if (at < 0 && picks.length >= profile.options.max_interests) return;
+  const body = $('.picker-body', pickerScreen());
+  const hadFocus = document.activeElement === tapped;
+  const before = tapped.getBoundingClientRect().top;
+
+  if (at >= 0) picks.splice(at, 1);
+  else picks.push(tag);
+  updateInterestPicker();
+
+  if (tapped.isConnected) {
+    // "Your picks" sits above the list and can gain a line, so the list scrolls by exactly as much.
+    body.scrollTop += tapped.getBoundingClientRect().top - before;
+  } else if (hadFocus) {
+    $$('.tag-option', body).find((button) => button.dataset.tag === tag)?.focus({ preventScroll: true });
   }
 }
 
 // ---------- Screen 2: saving ----------
 
-function profilePayload() {
+// The server stores the extra photos without gaps, so removing one moves the later ones down a place.
+// A { keep } pointer to a moved photo would be wrong if this save had to be sent twice, so a photo that
+// is about to move is sent whole.
+function photosToSend() {
+  let place = 0;
+  return Promise.all(profile.photos.map(async (photo, frame) => {
+    if (photo?.state !== 'ready') return null;
+    if (frame > 0) place += 1;
+    const { keep } = photo.data;
+    if (keep === undefined || keep === 'main' || keep === place) return photo.data;
+    return readAsDataUrl(await storedSource(photo));
+  }));
+}
+
+async function profilePayload() {
   const v = profile.values;
   return {
     first_name: v.first_name.trim(),
@@ -2814,7 +3107,7 @@ function profilePayload() {
     prompts: answeredPrompts().map(({ question, answer }) => ({ question, answer: answer.trim() })),
     interest_tags: v.interest_tags,
     schedule_blocks: v.schedule_blocks,
-    photos: profile.photos.map((photo) => (photo?.state === 'ready' ? photo.data : null)),
+    photos: await photosToSend(),
   };
 }
 
@@ -2876,6 +3169,25 @@ async function checkEmailAgain() {
   renderProfile();
 }
 
+// A save with new photos is the heaviest request in the app, and often the first one after minutes of
+// filling in the form, when the phone has changed networks or the free server has gone to sleep.
+// Trying again is safe: the server finishes an earlier save instead of making a second account.
+const saveTimeoutMs = 90_000;
+const saveWaitsMs = [2000, 5000, 10_000, 20_000, 20_000];
+
+async function sendProfile(method, body) {
+  const giveUpAt = Date.now() + 2 * 60_000;
+  for (let tries = 0; ; tries += 1) {
+    const result = await api('/api/profile', { method, body, timeoutMs: saveTimeoutMs });
+    // An error from our own server rarely passes by waiting; no answer at all often does.
+    const most = result.network ? saveWaitsMs.length : 2;
+    const passing = result.network || result.status >= 500;
+    if (!passing || tries >= most || Date.now() > giveUpAt || navigator.onLine === false) return result;
+    $('[data-profile-save]').lastChild.textContent = 'Still saving…';
+    await new Promise((resolve) => { setTimeout(resolve, saveWaitsMs[tries]); });
+  }
+}
+
 async function saveProfile() {
   if (!canSave()) return;
   profile.banner = null;
@@ -2888,14 +3200,19 @@ async function saveProfile() {
   }
 
   setSaving(true);
-  const body = profilePayload();
   const firstSave = profile.mode === 'setup';
-  const result = firstSave
-    ? await api('/api/profile', {
-      method: 'POST',
-      body: { email: signUp.email, password: signUp.password, verificationToken: signUp.verificationToken, profile: body },
-    })
-    : await api('/api/profile', { method: 'PUT', body: { profile: body } });
+  let result;
+  try {
+    const body = await profilePayload();
+    result = firstSave
+      ? await sendProfile('POST', {
+        email: signUp.email, password: signUp.password, verificationToken: signUp.verificationToken, profile: body,
+      })
+      : await sendProfile('PUT', { profile: body });
+  } catch (error) {
+    console.error('The photos could not be prepared for saving:', error);
+    result = { ok: false, status: 0, network: true, data: {} };
+  }
   setSaving(false);
   if (result.sessionRejected) return;
 
@@ -2935,7 +3252,10 @@ async function saveProfile() {
   } else if (result.data.error === 'email_not_verified') {
     profile.banner = { text: result.data.message, action: { label: 'Send me a code', onClick: checkEmailAgain } };
   } else {
-    profile.banner = { text: profileMessages.saveFailed, action: { label: 'Retry', onClick: saveProfile } };
+    profile.banner = {
+      text: result.network ? profileMessages.saveUnreached : profileMessages.saveFailed,
+      action: { label: 'Retry', onClick: saveProfile },
+    };
   }
   profile.tab = 'edit';
   renderProfile();
@@ -2995,6 +3315,11 @@ function wireProfile() {
     if (!sheetLayer().hidden) {
       if (event.key === 'Escape') closeSheet();
       else if (event.key === 'Tab') trapFocus(event, sheetLayer());
+      return;
+    }
+    if (!cropScreen().hidden) {
+      if (event.key === 'Escape') closeCropper();
+      else if (event.key === 'Tab') trapFocus(event, cropScreen());
       return;
     }
     if (!pickerScreen().hidden) {

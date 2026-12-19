@@ -12,13 +12,9 @@ Before sharing Campus Buddy outside a controlled demo environment, the MVP must 
 
 1.1 Real @students.asu.edu.jo Email OTP Verification
 
-Current MVP State: Sign-up checks the @students.asu.edu.jo email domain format and validates against a shared demo verification code (SEED_DEMO_PASSWORD / ASU2026) so the presentation walkthrough works reliably without email infrastructure.
+Status: Done on 2026-12-19. Every sign-up gets its own 6-digit code by email through Brevo (300 free emails/day), stored as a hash, with a 10-minute limit, 5 tries and a 60-second wait between codes. The server refuses to create an account without it. See R2 in requirements.md.
 
-V1 Production Upgrade:
-
-Integrate a free transactional email API (Resend — 3,000 free emails/month, or Brevo — 300 free emails/day) to send a unique, time-limited 6-digit One-Time Password (OTP) directly to the student's @students.asu.edu.jo Microsoft 365 / Outlook inbox.
-
-Store hashed OTPs with a 10-minute expiration timestamp and attempt rate-limiting in PostgreSQL so nobody can register using someone else's university ID.
+Still to do before a public launch: limit how many codes one visitor can ask for, so nobody can use up the daily email allowance.
 
 1.2 Mandatory Community & Academic Conduct Rules Gate
 
@@ -188,7 +184,7 @@ Because their account is already showcased inside the app, outreach becomes a ge
 
 4. Phased Execution Checklist (When Returning to Campus Buddy)
 
-[ ] Sprint 1 — Production Auth & Safety: Swap shared demo code for Resend/Brevo 6-digit @students.asu.edu.jo email OTPs, add the mandatory Conduct Rules gate, and build the Report/Block + 3-strike table.
+[ ] Sprint 1 — Production Auth & Safety: Email OTPs through Brevo are done (2026-12-19). Still to do: add the mandatory Conduct Rules gate, and build the Report/Block + 3-strike table.
 
 [ ] Sprint 2 — Closed Beta & Nahil Collab: Wipe demo seeds on production DB, onboard 10–15 friends as beta testers, and reach out to Nahil (asu-support.netlify.app) to cross-link her Academic Hub with Campus Buddy's Professor Office Hours overlap tool.
 

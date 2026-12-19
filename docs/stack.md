@@ -20,4 +20,5 @@
 * Rejected Image Hosting (Cloudinary, S3, Firebase Storage): free tiers need a card or expire, and they add a second service; small compressed photos fit in the Neon database instead.
 * Rejected Typed Photo URLs: nobody on a phone has a public image link ready; the gallery picker replaced them on 2026-11-19.
 * Rejected `bcrypt` / `argon2` packages: `bcrypt` needs native compilation and `argon2` adds a dependency; Node's built-in `crypto.scrypt` is a strong password hash with nothing to install.
-* Rejected WebSockets & SMTP Servers: WebSockets are fully supported by Render free tiers, but were rejected alongside mail servers because in-app text messaging is out of scope per N1 and registration verification is simulated.
+* Rejected WebSockets: fully supported by Render free tiers, but in-app text messaging is out of scope per N1.
+* Rejected our own SMTP server: sign-up codes (R2) go through Brevo's REST API with Node's built-in `fetch`, so there is no mail server to run and no package to install. The free plan sends 300 emails a day.

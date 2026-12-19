@@ -60,7 +60,7 @@ Friendly, cozy and campus-oriented. Three spot illustrations sit centred on crea
 **Layout, five views**
 1. **Welcome view:** the Campus Buddy logo (two overlapping circles, coral and sage, with small smiles), the name "Campus Buddy", the line "Find a study or hangout buddy at ASU.", the pledge in a sage pill ("Strictly for platonic study buddies and campus friends at ASU."), a coral **Sign up with university email** button, a white **Log in** button with a charcoal outline, and the small line "ASU students only · @students.asu.edu.jo".
 2. **Sign-up view:** back arrow; heading "Sign up with your university email"; the line "We use it to check you're an ASU student. Nobody else sees it."; **University email** (`email`), placeholder `202XXXXXX@students.asu.edu.jo`; **Create a Campus Buddy password** with a show/hide eye button and the hint "Your Campus Buddy password, not your ASU portal password."; the pledge pill; the error banner slot; a coral **Continue** button.
-3. **Code view:** back arrow; lock icon in a sage circle; heading "Enter your 6-digit campus code"; "Signing up as `<email>`" with a **Change email** link; six digit boxes (one real input underneath, so pasting and screen readers work); the note "Demo version: use the code from the Campus Buddy team." in a dashed box; the error banner slot; a coral **Verify** button; "No code yet? **Resend code**". The copy never says a code was sent to the student's inbox, because no email is sent (Risk 7).
+3. **Code view:** back arrow; lock icon in a sage circle; heading "Enter your 6-digit campus code"; "We emailed it to `<email>`" with a **Change email** link; six digit boxes (one real input underneath, so pasting and screen readers work); the note "It works for 10 minutes. Can't see it? Check your junk folder." in a dashed box; the error banner slot; a coral **Verify** button; "No code yet? **Resend code**", which counts down ("Resend code in 45s") until a new one may be sent.
 4. **Verified view:** sage tick, "Verified", "You're in, ASUer. Let's set up your profile." and a coral **Set up my profile** button to Screen 2. The app does not know the student's name yet; ASU emails are student numbers.
 5. **Log-in view:** back arrow; heading "Welcome back, ASUer"; the line "Log in with your university email and your Campus Buddy password."; **University email**; **Campus Buddy password** with the eye button; the error banner slot; a coral **Log in** button; "New here? **Sign up**". A correct email and password go straight to Screen 3, with no code step.
 
@@ -68,11 +68,11 @@ No Student row is created on this screen. After sign-up, the email and the passw
 
 **Empty state**
 * Sign-up view: both fields blank, Continue disabled until both have text.
-* Code view: six empty boxes, the first outlined in charcoal, Verify disabled, Resend code available.
+* Code view: six empty boxes, the first outlined in charcoal, Verify disabled, Resend code counting down from 60 seconds.
 * Log-in view: both fields blank, Log in disabled until both have text.
 
 **Loading state**
-* Sign-up: Continue shows a spinner and "Checking…" while the server checks the email is free; both fields are locked.
+* Sign-up: Continue shows a spinner and "Sending your code…" while the server checks the email is free and sends the code; both fields are locked.
 * Code: Verify shows a spinner and "Verifying…"; the boxes are locked; Resend is hidden.
 * Log in: Log in shows a spinner and "Logging in…"; both fields are locked.
 
@@ -80,8 +80,10 @@ No Student row is created on this screen. After sign-up, the email and the passw
 * Email not in the student format (R1): banner "Use your ASU student email, e.g. 202400000@students.asu.edu.jo." The field keeps the text and is outlined.
 * Email already registered (R12): banner "This email already has an account." with a **Log in** link.
 * Password under 8 characters: the password field is outlined with "At least 8 characters" under it.
-* Wrong code (R2): banner "That code is not correct. Try again." The boxes clear and are outlined; Resend code stays available.
-* Resend code (demo only): a sage note "Demo version: the code does not change. Ask the Campus Buddy team for it."
+* Wrong code (R2): banner "That code is not correct. 4 tries left." The boxes clear and are outlined. After the fifth: "Too many wrong tries. Send a new code to carry on."
+* Expired or used code (R2): banner "That code has run out. Send a new one."
+* Email could not be sent (R2): banner "We couldn't send your code. Try again in a moment." with **Retry**.
+* Resend code: a sage note "New code sent. Only the newest one works."
 * Wrong log-in (R12): banner "Incorrect email or password." for both an unknown email and a wrong password, so the screen never reveals who has an account. The email is kept; the password clears.
 * Network failure: banner "Can't reach Campus Buddy right now. Check your connection and try again." with **Retry**; input is kept.
 
@@ -98,7 +100,7 @@ No Student row is created on this screen. After sign-up, the email and the passw
 
 **Edit tab, top to bottom** (rounded white cards on cream; required items marked *)
 1. **Progress card:** "8 of 11 required things done" with a coral bar and the percentage; "All set! Your card is ready." at 11 of 11.
-2. **Your photos:** a photo wall of four slightly tilted frames, like photos hung on a wall. "Main photo" (coral badge, large rectangle, required) and "Photo 2" (sage badge, small rectangle, required); a circle and a rectangle that are optional, dashed, with a + and no labels. Tapping any frame opens the phone's gallery (`<input type="file" accept="image/*">`); the photo is shrunk in the browser before it is saved (R3). A filled frame shows a small × to remove it.
+2. **Your photos:** a photo wall of four slightly tilted frames, like photos hung on a wall. "Main photo" (coral badge, large, 20:21, required) and "Photo 2" (sage badge, small square, required); a circle and a square that are optional, dashed, with a + and no labels. Each frame has the shape its photo has on the card. Tapping an empty frame opens the phone's gallery (`<input type="file" accept="image/*">`); tapping a photo opens it to be framed again. The "Frame your photo" screen shows the photo inside the frame's shape with the rest veiled, a Zoom slider, **Choose another** and **Use photo**; the framed part is shrunk in the browser before it is saved (R3). A filled frame shows a small × to remove it.
 3. **Basics:** First name* and Last name*; Gender* (Female / Male pills; read-only after the first save, with the note "Gender can't be changed once your profile is saved.", decided 2026-12-12); **Who you'd like to meet*** appears once Gender is chosen and reacts to it: Female shows **Only Girls** (selected by default) / **Both**, Male shows **Only Boys** (default) / **Both**. Then Birthday (month and day) and MBTI rows that open a picker.
 4. **Campus & schedule:** Major*, Academic year* and **Favourite ASU spot** rows; **Looking for a buddy to…*** pills (Study / Hangout / Both); the 5×5 free-block grid with "6 free blocks selected".
 5. **Prompts:** a spot illustration, then up to 3 prompt cards. A filled prompt shows the question, the answer and an edit button; an empty one is a dashed "Add a prompt" box (the first is required and tinted). The picker offers the 20 prompts in `prompts.md`, already-used ones greyed out, with a live "0/150" counter.

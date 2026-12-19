@@ -30,7 +30,7 @@ A typical search for a study partner or campus friend looks like this:
 
 On Demo Night, a user can:
 
-* See the pledge "Strictly for platonic study buddies and campus friends at ASU." on Screen 1, then sign up with an ASU student email (the student number before `@students.asu.edu.jo`) and a Campus Buddy password, and complete simulated code verification by entering a 6-digit mock code.
+* See the pledge "Strictly for platonic study buddies and campus friends at ASU." on Screen 1, then sign up with an ASU student email (the student number before `@students.asu.edu.jo`) and a Campus Buddy password, and enter the 6-digit code emailed to that address.
 * See the Verified view ("You're in, ASUer.") and continue to profile setup (Screen 2); later, log in with the same email and Campus Buddy password and go straight to the swipe deck (Screen 3) with no code step and no duplicate account.
 * Return later on the same browser without signing in again, because the session is kept in browser LocalStorage.
 * Build a profile with a main photo and 1–3 extra photos picked from their phone gallery, 1–3 answers to curated campus prompts, major, academic year, gender (used only for matching), who they'd like to meet (same gender by default, or both), buddy preference, up to 8 curated interest tags, a Favourite ASU spot, optional Instagram, Discord and X handles, and weekly free blocks, and preview their own card before saving.
@@ -47,7 +47,7 @@ On Demo Night, a user can:
 | Time to discover a compatible peer | Hours spent filtering crowded WhatsApp chats | Minutes within a single, intentional swipe session |
 | Pre-meeting communication friction | High anxiety over open-ended small talk | Immediate hand-off to direct WhatsApp with shared context (major, free blocks, favourite spot) |
 | Daily profile card consumption | Infinite, unstructured scrolling | Capped at exactly 15 deliberate cards per user per day |
-| Closed campus network | Unmoderated public phone numbers | Every account passes the digits-only `@students.asu.edu.jo` format check and simulated code verification |
+| Closed campus network | Unmoderated public phone numbers | Every account passes the digits-only `@students.asu.edu.jo` format check and a one-time code sent to that inbox |
 | Match retention | Contacts lost in group chat scroll | Every mutual match stays reachable from the Buddies screen |
 | Demo readiness | No data to match against | 20 seeded profiles available from the first login on Demo Night |
 
@@ -59,7 +59,7 @@ On Demo Night, a user can:
 * **Sign up and log in (Screen 1):**
   * The email must be an ASU student email: digits only before `@students.asu.edu.jo`.
   * Sign-up sets a Campus Buddy password (at least 8 characters), separate from the ASU portal password and stored only as a hash.
-  * Simulated code verification at sign-up: students type a 6-digit mock code; no document or file is submitted, and no email is sent.
+  * Email code verification at sign-up: students type a 6-digit one-time code sent to their ASU inbox through Brevo; no document or file is submitted.
   * Log-in uses the email and the Campus Buddy password and skips the code step.
   * Sessions persist in browser LocalStorage, so a returning user on the same browser bypasses Screen 1.
 * **Profile photos from the phone gallery:**
@@ -89,7 +89,7 @@ On Demo Night, a user can:
 * Image hosting services, storage buckets or full-size photos. Photos are shrunk on the phone and kept only as small compressed data (at most 100 KB each) in the free database.
 * Social platforms other than Instagram, Discord and X.
 * Spotify or any other music-taste integration (a v2 candidate).
-* Live automated SMTP email verification servers.
+* Running our own SMTP mail server (sign-up codes go through Brevo instead).
 * AI-driven OCR document scanning for student verification (a possible post-MVP direction).
 * Checking registration codes against real university records.
 * Filtering the card deck by favourite spot, buddy preference or interests.
@@ -114,12 +114,12 @@ On Demo Night, a user can:
 
 | # | Risk or unknown | Why it matters | How it will be resolved |
 | :- | :--- | :--- | :--- |
-| 1 | Scope creep on the verification flow | Building automated email systems, document scanners, or an admin review dashboard would break the 8-week timeline. | Simulated code verification with the digits-only email format check and a 6-digit mock code held in local frontend state. Real verification is deferred until after the MVP. |
+| 1 | Scope creep on the verification flow | Building automated email systems, document scanners, or an admin review dashboard would break the 8-week timeline. | The MVP used one shared demo code. Since 2026-12-19 each sign-up gets its own emailed code through Brevo's API, with no mail server, document check or admin screen to build. |
 | 2 | Database strain from heavy usage | Uncapped swiping can exhaust free-tier database reads and writes during peak campus hours. | Enforce the 15-card daily cap at the query layer by counting the user's viewed-card records for the current calendar date. |
 | 3 | Empty deck on Demo Night (cold start) | With no real users, the swipe deck, overlap scores, and match flow would have nothing to show. | Pre-seed 20 mock profiles with diverse ASU majors, interest tags, schedule blocks, favourite spots, and seed photos, plus likes to the demo account so a mutual match can be shown live. |
 | 4 | User hesitation to move to external apps | Introverted users may feel friction when leaving the platform to message someone on WhatsApp. | Use the profile structure to state explicit intent up front (e.g., "Java OOP study group at the IT lab," "morning coffee chat with someone from the AI majors"), giving students a clear reason to text. |
 | 5 | Uploaded photos | Photos now live in our own free database: large files could fill the 0.5 GB Neon limit, and an inappropriate photo is not caught automatically. | Shrink every photo on the phone and reject anything over 100 KB on the server (up to 4 per student, so over a thousand students fit). Content moderation of photos is a v2 item, alongside the 3-strike community flag. |
 | 6 | Data architecture scalability | Hard-coding campus parameters too early could make expanding to other universities difficult later. | Build ASU spots, interests and schedule blocks as modular arrays in the data schema so they can accept new university inputs post-MVP. |
-| 7 | Mock Security & LocalStorage Vulnerability | Anyone could theoretically insert a student alphanumeric ID string directly into browser LocalStorage to spoof an active session block. Because a single shared mock 6-digit code replaces SMTP verification, anyone who knows a peer's student number could sign up as them before they do. Log-in has no attempt limit, so passwords could be guessed. | Accepted as a standard prototype limitation for our solo zero-budget timeline. Passwords are stored only as salted hashes (N9), so a database leak does not reveal them. Student IDs are cryptographically random and unguessable. Production versions post-MVP will implement true independent SMTP closed-loop verification servers. |
+| 7 | Account Security | Anyone who signs up with a peer's student number would be trusted as that peer. Log-in has no attempt limit, so passwords could be guessed. The code route has no limit per visitor, so someone could use up the daily email allowance. | Closed for sign-up on 2026-12-19: an account needs a one-time code from that ASU inbox (R2), checked on the server. Passwords are stored only as salted hashes (N9), and sessions use a random secret token instead of the student id. The log-in and per-visitor limits are still open and should come before a public launch. |
 | 8 | Render Free-Tier Cold Start Lag | Web instances sleep after 15 minutes idle, creating a 60-second lag on the next query. | The developer will manually open the public demo URL link exactly 5 minutes before the live presentation begins to pre-warm the instance container. |
 | 9 | Used as a dating app | A campus swipe app can drift into dating, which breaks the platonic promise and makes students uncomfortable. | Product guardrails: the Screen 1 pledge, same-gender matching by default with a mutual filter, no free-text bios (curated prompts only), and cards anchored on schedule, major, buddy preference and favourite campus spots. Community flagging is deferred to v2. |
