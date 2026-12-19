@@ -207,6 +207,7 @@ button { cursor: pointer; }
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.link-button:disabled { font-weight: 600; color: var(--muted); text-decoration: none; cursor: default; }
 
 .spinner {
   width: 18px;

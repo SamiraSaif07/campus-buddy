@@ -2,13 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 
 import pool from '../db/pool.js';
+import { isEmailVerified } from '../helpers/email-code.js';
 import { hashPassword } from '../helpers/password.js';
 import {
   academicYears, asuSpots, buddyPreferences, genders, interestGroups, interestTags, majorSuggestions,
   mbtiTypes, ownGenderPreference, promptGroups, promptQuestions,
 } from '../helpers/profile-lists.js';
 import { createSessionToken, requireStudent } from '../helpers/session.js';
-import { isStudentEmail } from './sign-up-and-log-in.js';
+import { cleanEmail, isStudentEmail } from './sign-up-and-log-in.js';
 
 // Screen 2: the profile form (ticket 11) and its photo check (ticket 12).
 
@@ -51,6 +52,7 @@ export const messages = {
   schedule: "Your free blocks didn't come through. Try again.",
   email: 'Use your ASU student email, e.g. 202400000@students.asu.edu.jo.',
   emailTaken: 'This email already has an account.',
+  emailNotVerified: 'We need to check your email again before saving. Your profile is still here.',
   password: 'At least 8 characters',
   saveFailed: "Couldn't save your profile. Your changes are still here.",
   loadFailed: "Couldn't load your profile.",
@@ -267,22 +269,26 @@ export async function getOwnProfile(db, studentId) {
   return result.rows[0] ?? null;
 }
 
-// The first successful save creates the row (data-model.md, Rules): before this, nothing about the student is stored.
-export async function createProfile(db, { email, password, profile }) {
+// The first successful save creates the row (data-model.md, Rules): before this, only the email and its
+// hashed code are stored. The verified email is checked here and not in the route, so no caller can skip it.
+export async function createProfile(db, { email, password, profile, verificationToken }, now = new Date()) {
   const errors = {};
   if (!isStudentEmail(email)) errors.email = messages.email;
   if (typeof password !== 'string' || password.length < minPasswordLength) errors.password = messages.password;
   const checked = checkProfile(profile, null);
   Object.assign(errors, checked.errors);
   if (Object.keys(errors).length) return { status: 'invalid', errors };
+  if (!(await isEmailVerified(db, email, verificationToken, now))) return { status: 'email_not_verified' };
 
   const id = createId('STU');
   const passwordHash = await hashPassword(password);
   const sessionToken = createSessionToken();
   const placeholders = editableColumns.map((_, index) => `$${index + 5}`).join(', ');
   // ON CONFLICT turns a second tab racing the same sign-up into a clean "already has an account".
+  // The verification goes in the same statement, so it can never be used for a second account.
   const result = await db.query(
-    `INSERT INTO students (id, email, password_hash, session_token, ${editableColumns.join(', ')})
+    `WITH used AS (DELETE FROM email_verifications WHERE email = $2)
+     INSERT INTO students (id, email, password_hash, session_token, ${editableColumns.join(', ')})
      VALUES ($1, $2, $3, $4, ${placeholders})
      ON CONFLICT (email) DO NOTHING
      RETURNING id`,
@@ -352,9 +358,12 @@ router.get('/api/profile', requireStudent, async (req, res) => {
 
 // First save from sign-up: no session exists yet, so the email and password come with the form.
 router.post('/api/profile', async (req, res) => {
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim() : req.body?.email;
+  const { password, profile, verificationToken } = req.body ?? {};
   try {
-    const result = await createProfile(pool, { email, password: req.body?.password, profile: req.body?.profile });
+    const result = await createProfile(pool, { email: cleanEmail(req.body?.email), password, profile, verificationToken });
+    if (result.status === 'email_not_verified') {
+      return res.status(403).json({ error: 'email_not_verified', message: messages.emailNotVerified });
+    }
     if (result.status === 'email_taken') {
       return res.status(409).json({ error: 'email_taken', message: messages.emailTaken, errors: result.errors });
     }

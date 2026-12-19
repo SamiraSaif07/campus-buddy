@@ -2,7 +2,7 @@ import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 // The fixtures load .env, so they must come before any file that creates the pool.
-import { addStudent, closeSandbox, openSandbox, pool, skipReason } from './helpers/db-fixtures.js';
+import { addStudent, closeSandbox, openSandbox, pool, skipReason, verifyEmail } from './helpers/db-fixtures.js';
 import { jpegDataUrl, kb, webpDataUrl } from './helpers/photo-fixtures.js';
 import { verifyPassword } from '../server/helpers/password.js';
 import { getDeck } from '../server/routes/deck.js';
@@ -131,6 +131,7 @@ describe('ticket 11: first save and edits', { skip: skipReason }, () => {
   test('the first save creates the row with a random STU_ id and a scrypt hash', () => inSandbox(async (db) => {
     const result = await createProfile(db, {
       email: '202410587@students.asu.edu.jo', password: 'campusbuddy10', profile: linaProfile(),
+      verificationToken: await verifyEmail(db, '202410587@students.asu.edu.jo'),
     });
     assert.equal(result.status, 'created');
     assert.match(result.studentId, /^STU_[0-9a-f]{16}$/);
@@ -149,6 +150,7 @@ describe('ticket 11: first save and edits', { skip: skipReason }, () => {
     await addStudent(db, { email: '202410587@students.asu.edu.jo' });
     const result = await createProfile(db, {
       email: '202410587@students.asu.edu.jo', password: 'campusbuddy10', profile: linaProfile(),
+      verificationToken: await verifyEmail(db, '202410587@students.asu.edu.jo'),
     });
     assert.equal(result.status, 'email_taken');
     const count = await db.query("SELECT count(*)::int AS total FROM students WHERE email = '202410587@students.asu.edu.jo'");
@@ -166,6 +168,7 @@ describe('ticket 11: first save and edits', { skip: skipReason }, () => {
   test('an edit overwrites in place, keeps stored photos and reloads the same grid', () => inSandbox(async (db) => {
     const { studentId } = await createProfile(db, {
       email: '202410587@students.asu.edu.jo', password: 'campusbuddy10', profile: linaProfile(),
+      verificationToken: await verifyEmail(db, '202410587@students.asu.edu.jo'),
     });
     const before = (await db.query('SELECT main_photo, extra_photos FROM students WHERE id = $1', [studentId])).rows[0];
 
@@ -192,6 +195,7 @@ describe('ticket 11: first save and edits', { skip: skipReason }, () => {
   test('gender is locked after the first save (decided 2026-12-12)', () => inSandbox(async (db) => {
     const { studentId } = await createProfile(db, {
       email: '202410587@students.asu.edu.jo', password: 'campusbuddy10', profile: linaProfile(),
+      verificationToken: await verifyEmail(db, '202410587@students.asu.edu.jo'),
     });
     const result = await updateProfile(db, studentId, linaProfile({ gender: 'Male', gender_preference: 'Only Boys' }));
     assert.equal(result.status, 'invalid');
@@ -203,6 +207,7 @@ describe('ticket 11: first save and edits', { skip: skipReason }, () => {
   test('R15: switching to Both changes the very next deck', () => inSandbox(async (db) => {
     const { studentId } = await createProfile(db, {
       email: '202410587@students.asu.edu.jo', password: 'campusbuddy10', profile: linaProfile(),
+      verificationToken: await verifyEmail(db, '202410587@students.asu.edu.jo'),
     });
     const girl = await addStudent(db, { gender: 'Female', genderPreference: 'Only Girls' });
     const boyOpen = await addStudent(db, { gender: 'Male', genderPreference: 'Both' });

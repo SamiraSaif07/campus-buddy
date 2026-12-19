@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 
 import pool from '../../server/db/pool.js';
+import { checkCode, sendCode } from '../../server/helpers/email-code.js';
 
 export { pool };
 
@@ -17,7 +18,7 @@ export async function openSandbox() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    for (const table of ['students', 'daily_view_logs', 'swipes', 'reports']) {
+    for (const table of ['students', 'daily_view_logs', 'swipes', 'reports', 'email_verifications']) {
       await client.query(`CREATE TEMP TABLE ${table} (LIKE public.${table} INCLUDING ALL) ON COMMIT DROP`);
     }
     // LIKE leaves foreign keys out. Without them, a delete in the wrong order would pass here and
@@ -82,6 +83,23 @@ export async function addStudent(db, {
     ],
   );
   return id;
+}
+
+// Stands in for Brevo: keeps each email instead of sending it, and reads the code back out of it.
+export function fakeInbox() {
+  const emails = [];
+  return {
+    emails,
+    send: async (email) => { emails.push(email); },
+    lastCode: () => /\b\d{6}\b/.exec(emails.at(-1).text)[0],
+  };
+}
+
+// Goes through the real send and check, so sign-up tests hold the same proof a browser would.
+export async function verifyEmail(db, email, now = new Date()) {
+  const inbox = fakeInbox();
+  await sendCode(db, email, { send: inbox.send, now });
+  return (await checkCode(db, email, inbox.lastCode(), { now })).token;
 }
 
 export async function addSwipe(db, swiperId, targetId, direction = 'like') {

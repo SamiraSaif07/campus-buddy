@@ -1,6 +1,6 @@
 import pool from './pool.js';
 
-// Order matters: every other table references students.
+// Order matters: daily_view_logs, swipes and reports reference students.
 const statements = [
   `CREATE TABLE IF NOT EXISTS students (
     id TEXT PRIMARY KEY,
@@ -62,6 +62,17 @@ const statements = [
   `ALTER TABLE reports
     ADD COLUMN IF NOT EXISTS reported_email TEXT,
     ALTER COLUMN reported_id DROP NOT NULL`,
+  // One row per email that is signing up, gone once the account exists. It points at no student,
+  // because there is none yet. Neither the code nor the token is ever stored as itself, only hashed.
+  `CREATE TABLE IF NOT EXISTS email_verifications (
+    email TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_sent_at TIMESTAMPTZ NOT NULL,
+    verified_token_hash TEXT,
+    verified_until TIMESTAMPTZ
+  )`,
 ];
 
 async function createTables() {
@@ -78,7 +89,7 @@ async function createTables() {
       await client.query(statement);
     }
     await client.query('COMMIT');
-    console.log('Tables are ready: students, daily_view_logs, swipes, reports');
+    console.log('Tables are ready: students, daily_view_logs, swipes, reports, email_verifications');
   } catch (error) {
     console.error('Table creation failed:', error.message || error.code);
     // A non-zero exit code is how a command-line script reports failure.

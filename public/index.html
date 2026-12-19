@@ -198,7 +198,7 @@
       <button type="button" class="back-button" data-go="sign-up" aria-label="Back"><svg><use href="#icon-back"/></svg></button>
       <span class="round-icon round-icon-sage"><svg><use href="#icon-lock"/></svg></span>
       <h1 class="heading">Enter your 6-digit campus code</h1>
-      <p class="lead">Signing up as <strong data-sign-up-email></strong> <button type="button" class="link-button" data-go="sign-up">Change email</button></p>
+      <p class="lead">We emailed it to <strong data-sign-up-email></strong> <button type="button" class="link-button" data-go="sign-up">Change email</button></p>
       <form class="form" id="code-form" novalidate>
         <!-- One real input under the six boxes, so pasting and screen readers work. -->
         <div class="code-boxes">
@@ -209,9 +209,9 @@
             <span class="code-box"></span><span class="code-box"></span><span class="code-box"></span>
           </div>
         </div>
-        <p class="note-dashed">Demo version: use the code from the Campus Buddy team.</p>
+        <p class="note-dashed">It works for 10 minutes. Can't see it? Check your junk folder.</p>
         <div class="banner" role="alert" hidden></div>
-        <p class="note-sage" data-resend-note hidden>Demo version: the code does not change. Ask the Campus Buddy team for it.</p>
+        <p class="note-sage" role="status" data-resend-note hidden>New code sent. Only the newest one works.</p>
         <button type="submit" class="button button-primary" disabled>Verify</button>
         <p class="center-line" data-resend-line>No code yet? <button type="button" class="link-button" data-resend>Resend code</button></p>
       </form>

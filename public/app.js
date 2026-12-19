@@ -28,9 +28,10 @@ const confettiColours = ['#E57C5A', '#BCE0D3', '#3E8E76', '#E8B54A'];
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-// The sign-up email and plain password live only here, in memory, until the first profile save
-// (ticket 11). They are never written to LocalStorage (architecture.md, N9).
-const signUp = { email: '', password: '' };
+// The sign-up email, plain password and proof of the checked email live only here, in memory, until the
+// first profile save (ticket 11). They are never written to LocalStorage (architecture.md, N9).
+// `resuming` means the proof ran out while the profile was being filled in, so a new code leads back there.
+const signUp = { email: '', password: '', verificationToken: '', resuming: false };
 
 const deck = { cards: [], busy: false };
 
@@ -203,7 +204,7 @@ function wireSignUp() {
     markInvalid(email, false);
     showPasswordError('');
 
-    const typedEmail = email.value.trim();
+    const typedEmail = email.value.trim().toLowerCase();
     // Repeated here only to show the error sooner; the server makes the real check (R1).
     if (!studentEmailPattern.test(typedEmail)) {
       markInvalid(email, true);
@@ -215,19 +216,20 @@ function wireSignUp() {
       return;
     }
 
-    setLoading(form, true, 'Checking…');
-    const result = await api('/api/sign-up/check', {
-      method: 'POST',
-      body: { email: typedEmail, password: password.value },
-    });
+    setLoading(form, true, 'Sending your code…');
+    const result = await requestCode(typedEmail, password.value);
     setLoading(form, false);
     updateSubmit();
 
-    if (result.ok) {
-      signUp.email = result.data.email;
+    if (codeIsOnItsWay(result)) {
+      if (typedEmail !== signUp.email) signUp.resuming = false;
+      signUp.email = typedEmail;
       signUp.password = password.value;
-      prepareCodeView();
-      showView('code');
+      openCodeView(result.data.resend_in);
+      return;
+    }
+    if (result.data.error === 'email_failed') {
+      setBanner(banner, result.data.message, { label: 'Retry', onClick: send });
       return;
     }
     if (result.network || result.status >= 500) {
@@ -262,6 +264,39 @@ function goToLogIn(email) {
 
 // ---------- Screen 1: code ----------
 
+let resendTimer;
+
+function requestCode(email, password) {
+  return api('/api/sign-up/send-code', { method: 'POST', body: { email, password } });
+}
+
+// A cooldown answer means a code went out under a minute ago, so the student belongs on the code view too.
+function codeIsOnItsWay(result) {
+  return result.ok || result.data.error === 'cooldown';
+}
+
+function openCodeView(resendIn) {
+  prepareCodeView();
+  startResendWait(resendIn);
+  showView('code');
+}
+
+// The server enforces the wait; the countdown only saves the student a refused tap.
+function startResendWait(seconds) {
+  clearInterval(resendTimer);
+  const button = $('[data-resend]');
+  // Counted from the clock, because a phone pauses timers while the student is in their mail app.
+  const endsAt = Date.now() + seconds * 1000;
+  const tick = () => {
+    const left = Math.ceil((endsAt - Date.now()) / 1000);
+    button.disabled = left > 0;
+    button.textContent = left > 0 ? `Resend code in ${left}s` : 'Resend code';
+    if (left <= 0) clearInterval(resendTimer);
+  };
+  resendTimer = setInterval(tick, 1000);
+  tick();
+}
+
 function prepareCodeView() {
   const form = $('#code-form');
   $('[data-sign-up-email]').textContent = signUp.email;
@@ -289,6 +324,8 @@ function wireCode() {
   const input = form.elements.code;
   const banner = $('.banner', form);
   const resendLine = $('[data-resend-line]', form);
+  const resendButton = $('[data-resend]', form);
+  const resendNote = $('[data-resend-note]', form);
 
   input.addEventListener('input', () => {
     input.value = input.value.replace(/\D/g, '').slice(0, 6);
@@ -298,19 +335,43 @@ function wireCode() {
   input.addEventListener('focus', drawCodeBoxes);
   input.addEventListener('blur', drawCodeBoxes);
 
-  $('[data-resend]', form).addEventListener('click', () => {
-    $('[data-resend-note]', form).hidden = false;
+  resendButton.addEventListener('click', async () => {
+    clearBanner(banner);
+    resendNote.hidden = true;
+    resendButton.disabled = true;
+    const result = await requestCode(signUp.email, signUp.password);
+    if (codeIsOnItsWay(result)) {
+      startResendWait(result.data.resend_in);
+      if (!result.ok) return;
+      input.value = '';
+      $('.code-boxes', form).classList.remove('is-invalid');
+      drawCodeBoxes();
+      resendNote.hidden = false;
+      input.focus();
+      return;
+    }
+    resendButton.disabled = false;
+    setBanner(banner, result.data.message || messages.network);
   });
 
   const send = async () => {
     clearBanner(banner);
+    resendNote.hidden = true;
     resendLine.hidden = true;
     setLoading(form, true, 'Verifying…');
-    const result = await api('/api/sign-up/verify-code', { method: 'POST', body: { code: input.value } });
+    const result = await api('/api/sign-up/verify-code', { method: 'POST', body: { email: signUp.email, code: input.value } });
     setLoading(form, false);
     resendLine.hidden = false;
 
     if (result.ok) {
+      signUp.verificationToken = result.data.verificationToken;
+      if (signUp.resuming) {
+        signUp.resuming = false;
+        // The filled-in profile is still in memory, so the save the student asked for carries on.
+        showView('shell');
+        saveProfile();
+        return;
+      }
       showView('verified');
       return;
     }
@@ -2803,6 +2864,18 @@ function setSaving(isSaving) {
   if (!isSaving) updateProfileChrome();
 }
 
+// The proof of the checked email lasts an hour. Running out must never cost a filled-in profile.
+async function checkEmailAgain() {
+  const result = await requestCode(signUp.email, signUp.password);
+  if (codeIsOnItsWay(result)) {
+    signUp.resuming = true;
+    openCodeView(result.data.resend_in);
+    return;
+  }
+  profile.banner = { text: result.data.message || messages.network, action: { label: 'Retry', onClick: checkEmailAgain } };
+  renderProfile();
+}
+
 async function saveProfile() {
   if (!canSave()) return;
   profile.banner = null;
@@ -2818,7 +2891,10 @@ async function saveProfile() {
   const body = profilePayload();
   const firstSave = profile.mode === 'setup';
   const result = firstSave
-    ? await api('/api/profile', { method: 'POST', body: { email: signUp.email, password: signUp.password, profile: body } })
+    ? await api('/api/profile', {
+      method: 'POST',
+      body: { email: signUp.email, password: signUp.password, verificationToken: signUp.verificationToken, profile: body },
+    })
     : await api('/api/profile', { method: 'PUT', body: { profile: body } });
   setSaving(false);
   if (result.sessionRejected) return;
@@ -2826,8 +2902,7 @@ async function saveProfile() {
   if (result.ok && (!firstSave || saveSession(result.data.sessionToken, result.data.studentId))) {
     if (firstSave) {
       // The plain password is dropped the moment the account exists (N9).
-      signUp.password = '';
-      signUp.email = '';
+      Object.assign(signUp, { email: '', password: '', verificationToken: '', resuming: false });
       profile.mode = 'edit';
     }
     profile.savedGender = profile.values.gender;
@@ -2857,6 +2932,8 @@ async function saveProfile() {
   }
   if (result.data.error === 'email_taken') {
     profile.banner = { text: result.data.message, action: { label: 'Log in', onClick: () => goToLogIn(signUp.email) } };
+  } else if (result.data.error === 'email_not_verified') {
+    profile.banner = { text: result.data.message, action: { label: 'Send me a code', onClick: checkEmailAgain } };
   } else {
     profile.banner = { text: profileMessages.saveFailed, action: { label: 'Retry', onClick: saveProfile } };
   }
